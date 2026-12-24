@@ -1,0 +1,10 @@
+# embed_files(<rc file> <NAME=path>...): writes a resource script that stores each file as FILES/<NAME>.
+function(embed_files rc)
+  set(text "")
+  foreach(entry IN LISTS ARGN)
+    string(REGEX MATCH "^([^=]+)=(.+)$" _ "${entry}")
+    string(TOUPPER "${CMAKE_MATCH_1}" name)
+    string(APPEND text "${name} FILES \"${CMAKE_MATCH_2}\"\n")
+  endforeach()
+  file(CONFIGURE OUTPUT "${rc}" CONTENT "${text}" @ONLY)
+endfunction()

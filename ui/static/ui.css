@@ -1,0 +1,150 @@
+body { display: flex; flex-direction: column; background: var(--background); }
+#chrome { flex: none; }
+
+/* ---- Tab strip. The space between the tabs and the window's buttons moves the window. */
+#strip { display: flex; height: 42px; padding: 6px 0 0 8px; }
+#tabs { display: flex; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 232px;
+  min-width: 40px;
+  flex-shrink: 1;
+  height: 36px;
+  padding: 0 9px 0 12px;
+  color: var(--smudge);
+  isolation: isolate;
+  container-type: inline-size;
+  overflow: hidden;
+  border-radius: 10px 10px 0 0;
+}
+.tab::before {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  z-index: -1;
+  border-radius: 8px;
+}
+.tab:hover::before { background: var(--graphite); }
+.tab[aria-selected='true'] { color: var(--paper); }
+.tab[aria-selected='true']::before { inset: 0; border-radius: 10px 10px 0 0; background: var(--graphite); }
+/* A line between two tabs, unless one of them stands out already. */
+.tab:not([aria-selected='true']) + .tab:not([aria-selected='true'])::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 10px;
+  width: 1px;
+  height: 16px;
+  background: var(--pencil);
+}
+.tab:focus-visible { outline-offset: -2px; }
+.tab .title { flex: 1; }
+.tab .icon-button.small { width: 22px; height: 22px; }
+.tab .close .icon { font-size: 9px; }
+.tab.pinned { width: 40px; min-width: 40px; flex-shrink: 0; justify-content: center; padding: 0; }
+.tab.pinned .title, .tab.pinned .close { display: none; }
+.tab.pinned .sound { position: absolute; right: 0; bottom: 0; width: 18px; height: 18px; background: var(--graphite); }
+.tab.asleep .site-icon, .tab.asleep .icon { opacity: 0.55; }
+.tab.dragging { z-index: 1; }
+.tab.dragging::before { background: var(--pencil); }
+.tab.shifting { transition: translate var(--quick); }
+/* A narrow tab only has room for its icon or its close button. */
+@container (max-width: 63px) {
+  .title, .sound { display: none; }
+  .tab:not(.pinned) > * { position: absolute; left: 50%; translate: -50%; }
+  .tab:not([aria-selected='true']) > .close { display: none; }
+  .tab[aria-selected='true']:not(.pinned) > :not(.close) { display: none; }
+}
+.spinner {
+  width: 14px;
+  height: 14px;
+  margin: 1px;
+  flex: none;
+  border: 2px solid transparent;
+  border-top-color: currentColor;
+  border-right-color: currentColor;
+  border-radius: 7px;
+  animation: spin 800ms linear infinite;
+}
+@keyframes spin { to { rotate: 360deg; } }
+
+#new-tab-slot { padding: 3px 4px; }
+#new-tab-slot .icon-button { width: 30px; height: 30px; }
+#new-tab-slot .icon { font-size: 12px; }
+#private-badge {
+  align-self: center;
+  margin: 0 8px 6px auto;
+  padding: 0 8px;
+  border: 1px solid var(--pencil);
+  border-radius: var(--radius);
+  color: var(--smudge);
+}
+#window-buttons { display: flex; margin: -6px 0 0 auto; }
+#private-badge:not([hidden]) + #window-buttons { margin-left: 0; }
+#window-buttons button { width: 46px; height: 42px; border-radius: 0; }
+#window-buttons .icon { font-size: 10px; }
+#window-buttons button:hover { background: var(--pencil); }
+#window-buttons .close:hover { background: var(--close); }
+#window-buttons button:focus-visible { outline-offset: -2px; }
+
+/* ---- Toolbar */
+#toolbar { display: flex; align-items: center; height: 45px; padding: 1px 8px 0; background: var(--graphite); }
+#toolbar > .icon-button { margin: 0 1px; }
+#toolbar > .icon-button > .icon { font-size: 14px; }
+#toolbar > #menu-button > .icon { font-size: 15px; }
+#address {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  margin: 0 4px 0 7px;
+  padding-right: 4px;
+  background: var(--ink);
+  border: 1px solid var(--ink);
+  border-radius: 10px;
+}
+#address:focus-within:has(input:focus) { border-color: var(--smudge); }
+#address .field-area { position: relative; flex: 1; min-width: 0; height: 32px; font-size: 14px; }
+#address input { width: 100%; height: 32px; padding: 0; background: none; border: 0; outline: none; user-select: text; }
+#address input::placeholder { color: var(--faint); }
+#address:not(.editing) input { color: transparent; }
+#address .shown { position: absolute; inset: 0; line-height: 32px; pointer-events: none; color: var(--smudge); }
+#address .shown b { font-weight: inherit; color: var(--paper); }
+#address.editing .shown { visibility: hidden; }
+#address button { height: 26px; margin: 0 1px; }
+#address .text-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 6px; color: var(--smudge); }
+#address .text-button:hover:not(:disabled) { background: var(--pencil); color: var(--paper); }
+#address .security { min-width: 34px; margin: 0; }
+#address .security .icon { font-size: 13px; }
+#address .icon-button { width: 28px; color: var(--smudge); }
+#address .icon-button:hover { color: var(--paper); }
+#address .icon-button .icon { font-size: 13px; }
+#address .security.insecure, #address .security.certificate { color: var(--danger); }
+#address button:focus-visible { outline-offset: -2px; }
+#shield { display: flex; align-items: center; gap: 6px; flex: none; width: 56px; height: 32px; margin-right: 4px; padding-left: 8px; color: var(--paper); }
+#shield .icon { font-size: 15px; }
+#shield.none { color: var(--faint); }
+#shield:hover:not(:disabled) { background: var(--pencil); }
+#downloads-button { position: relative; }
+#downloads-button .bar { position: absolute; inset: auto 6px 3px; height: 3px; background: var(--pencil); border-radius: 2px; overflow: hidden; }
+#downloads-button .bar i { display: block; height: 100%; width: 100%; background: var(--paper); transform-origin: left; }
+
+/* ---- Bookmarks bar and find bar */
+#bookmarks-bar { display: flex; align-items: center; gap: 4px; height: 32px; padding: 0 8px 4px; background: var(--surface); }
+#bookmarks-bar button { display: flex; align-items: center; gap: 6px; height: 28px; max-width: 180px; padding: 0 8px; flex: none; }
+#bookmarks-bar button:hover { background: var(--raised); }
+#bookmarks-bar button:focus-visible { outline-offset: -2px; }
+#bookmarks-bar .more { margin-left: auto; }
+#bookmarks-bar .empty { padding: 0 8px; }
+#find-bar { display: flex; align-items: center; gap: 4px; height: 44px; padding: 0 12px; background: var(--surface); border-top: 1px solid var(--pencil); }
+#find-bar .field { width: 280px; }
+#find-bar .count { min-width: 88px; padding: 0 8px; }
+#find-bar .none { color: var(--danger); }
+
+/* Native code leaves the first line below the toolbar to us; it belongs to the toolbar. */
+#page { flex: 1; min-height: 0; overflow: auto; background: var(--background); border-top: 1px solid var(--graphite); container-type: size; }

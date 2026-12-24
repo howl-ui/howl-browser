@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Howl</title>
+    <link rel="stylesheet" href="base.css">
+    <link rel="stylesheet" href="ui.css">
+    <link rel="stylesheet" href="pages.css">
+    <link rel="icon" href="data:,">
+    <script type="module" src="ui.js"></script>
+    <!-- All at once, instead of one level of imports after the other. -->
+    <link rel="modulepreload" href="bridge.js">
+    <link rel="modulepreload" href="dom.js">
+    <link rel="modulepreload" href="icons.js">
+    <link rel="modulepreload" href="engines.js">
+    <link rel="modulepreload" href="sketch.js">
+    <link rel="modulepreload" href="protocol.js">
+    <link rel="modulepreload" href="address.js">
+    <link rel="modulepreload" href="findbar.js">
+    <link rel="modulepreload" href="tabs.js">
+    <link rel="modulepreload" href="bookmarksbar.js">
+    <link rel="modulepreload" href="menus.js">
+    <link rel="modulepreload" href="pages.js">
+    <link rel="modulepreload" href="newtab.js">
+    <link rel="modulepreload" href="bookmarks.js">
+    <link rel="modulepreload" href="history.js">
+    <link rel="modulepreload" href="passwords.js">
+    <link rel="modulepreload" href="problem.js">
+    <link rel="modulepreload" href="secrets.js">
+    <link rel="modulepreload" href="settings.js">
+  </head>
+  <body>
+    <header id="chrome">
+      <div id="strip">
+        <div id="tabs" role="tablist" aria-label="Tabs"></div>
+        <span id="new-tab-slot"></span>
+        <span id="private-badge" hidden>Private</span>
+        <div id="window-buttons"></div>
+      </div>
+      <div id="toolbar" role="toolbar" aria-label="Navigation"></div>
+      <div id="bookmarks-bar" role="toolbar" aria-label="Bookmarks" hidden></div>
+      <div id="find-bar" role="search" aria-label="Find in page" hidden></div>
+    </header>
+    <main id="page"></main>
+  </body>
+</html>

@@ -1,0 +1,8 @@
+{
+  "name": "howl-browser-ui",
+  "private": true,
+  "license": "MIT",
+  "devDependencies": {
+    "typescript": "7.1.2"
+  }
+}
