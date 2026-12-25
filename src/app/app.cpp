@@ -295,6 +295,7 @@ void App::EngineCrashed() {
 void App::PanelsReady() {
   if (std::exchange(updated_, false) && !activation_order_.empty())
     activation_order_.back()->Toast(std::string("Howl was updated to ") + HOWL_VERSION);
+  AskToUpdate();
   if (!std::exchange(ask_default_, false) || IsDefaultBrowser() || activation_order_.empty()) return;
   activation_order_.back()->AskDefaultBrowser();
 }
@@ -376,6 +377,7 @@ void App::Tick() {
     std::error_code e;
     fs::remove_all(data_ / kImportFolder, e);
   }
+  AskToUpdate();  // if it could not be asked before
   if (settings_.check_updates && update_state_ == "none") {
     std::string checked = storage_->Meta("updateChecked");
     if (NowMs() - (checked.empty() ? 0 : std::stoll(checked)) > kUpdateAge) CheckForUpdate(nullptr);
@@ -710,7 +712,19 @@ json App::UpdateInfo() const { return {{"type", "update"}, {"state", update_stat
 void App::SetUpdate(const char* state, const std::string& version) {
   update_state_ = state;
   update_version_ = version;
+  for (auto& w : windows_) w->DropUpdateQuestion();  // it may be about another version
   Broadcast(UpdateInfo());
+}
+
+void App::AskToUpdate() {
+  if (!settings_.check_updates || update_state_ != "available" || activation_order_.empty() || storage_->Meta("updateAnswered") == update_version_) return;
+  for (auto& w : windows_)
+    if (w->AsksUpdate()) return;
+  activation_order_.back()->AskUpdate(update_version_);
+}
+void App::UpdateAnswered() {
+  storage_->SetMeta("updateAnswered", update_version_);
+  for (auto& w : windows_) w->DropUpdateQuestion();
 }
 
 void App::CheckForUpdate(std::function<void(bool)> done) {
@@ -732,6 +746,7 @@ void App::CheckForUpdate(std::function<void(bool)> done) {
         SetUpdate(newer ? "available" : "none", newer ? release->version : "");
       }
       if (done) done(release.has_value());
+      else AskToUpdate();
     });
   }).detach();
 }

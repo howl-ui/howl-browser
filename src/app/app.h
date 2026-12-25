@@ -73,6 +73,7 @@ class App {
   // New versions of Howl come from its page on GitHub.
   json UpdateInfo() const;
   void CheckForUpdate(std::function<void(bool)> done);  // whether there was an answer
+  void UpdateAnswered();  // the user has decided about this version, so do not ask about it again
   void InstallUpdate(std::function<void(std::string)> done);  // what went wrong, or ""; then restarts
   void Restart();  // with the same tabs
   std::filesystem::path download_folder() const;
@@ -88,6 +89,7 @@ class App {
   void LoadFilters();
   void Tick();
   void SetUpdate(const char* state, const std::string& version);
+  void AskToUpdate();
   void WithProfile(std::function<void(ICoreWebView2Profile*, ICoreWebView2*)> f);
 
   std::filesystem::path data_;

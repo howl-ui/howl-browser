@@ -34,7 +34,7 @@ To finish sooner, run the parts `1/4` to `4/4` in four terminals, and `"30 tabs"
 
 ### Publishing a version
 
-Raise the version in `CMakeLists.txt`, build, and publish a GitHub release whose tag is `v` and that version, such as `v1.2.3`, with `HowlBrowser.exe` and `HowlBrowserSetup.exe` attached under exactly these names. Browsers in use find it within a day (`src/core/update.cpp`, `App::CheckForUpdate`). Drafts and pre-releases are not offered.
+Raise the version in `CMakeLists.txt`, build, and publish a GitHub release whose tag is `v` and that version, such as `v1.2.3`, with `HowlBrowser.exe` and `HowlBrowserSetup.exe` attached under exactly these names. Browsers in use find it within a day and ask, once for each version, whether to update (`src/core/update.cpp`, `App::CheckForUpdate`). Drafts and pre-releases are not offered.
 
 ### Command line
 
@@ -114,7 +114,7 @@ Logins are kept in an encrypted vault, opened with a master password or Windows 
 
 ## Network activity
 
-Howl itself connects to `easylist.to` every four days and to `api.github.com` once a day, to look for a new version. Both can be turned off. A new version is only downloaded, from `github.com`, after a click. If the breach check is turned on and started by hand, it also asks `api.pwnedpasswords.com`, sending five characters of each password's SHA-1 hash. Out of the box the WebView2 engine also contacts Microsoft's configuration and SmartScreen servers. Howl starts it with `--disable-background-networking`, `--disable-domain-reliability` and `--disable-features=msSmartScreenProtection`. With these, a network log (`--log-net-log`, runtime 150) shows no requests at all on an idle new tab page, and only the site's own requests with a page open.
+Howl itself connects to `easylist.to` every four days and to `api.github.com` once a day, to look for a new version. Both can be turned off. A new version is only downloaded, from `github.com`, after a yes. If the breach check is turned on and started by hand, it also asks `api.pwnedpasswords.com`, sending five characters of each password's SHA-1 hash. Out of the box the WebView2 engine also contacts Microsoft's configuration and SmartScreen servers. Howl starts it with `--disable-background-networking`, `--disable-domain-reliability` and `--disable-features=msSmartScreenProtection`. With these, a network log (`--log-net-log`, runtime 150) shows no requests at all on an idle new tab page, and only the site's own requests with a page open.
 
 Microsoft does not guarantee browser flags across runtime versions, and Windows' own "Diagnostic data" setting still governs what WebView2 reports as part of Windows.
 

@@ -2,6 +2,7 @@ import { on, send } from './bridge.js';
 import { type Child, h, moveFocus } from './dom.js';
 import { icon, siteIcon, type IconName } from './icons.js';
 import { downloadsPanel, loginsPanel, permissionPanel, saveLoginPanel, shieldPanel, sitePanel } from './panels.js';
+import { updateQuestion } from './offer.js';
 import type { FormField, MenuItem, Overlays, PermissionPrompt, PixelRect, Rect, SaveLoginPrompt } from './protocol.js';
 
 // This document covers the whole window but native code shows only the part taken by `panel`,
@@ -136,9 +137,10 @@ on('prompt', ({ id, kind, data }) => {
       send({ type: 'promptResult', id, value });
     };
     const surface = kind === 'permission' ? permissionPanel(data as PermissionPrompt, done)
-      : kind === 'login' ? saveLoginPanel(data as SaveLoginPrompt, done) : confirm(data as Overlays['confirm'], done);
-    // This one comes by itself at startup, so it must not catch what is being typed.
-    prompt = { ...surface, focus: surface.focus && kind !== 'default', token: 0, prompt: id };
+      : kind === 'login' ? saveLoginPanel(data as SaveLoginPrompt, done)
+      : kind === 'update' ? confirm(updateQuestion((data as { version: string }).version), done) : confirm(data as Overlays['confirm'], done);
+    // These two come by themselves, so they must not catch what is being typed.
+    prompt = { ...surface, focus: surface.focus && kind !== 'default' && kind !== 'update', token: 0, prompt: id };
   }
   refresh();
 });

@@ -1,6 +1,7 @@
-import { openOverlay, request } from './bridge.js';
+import { on, openOverlay, request } from './bridge.js';
 import { h } from './dom.js';
 import { icon } from './icons.js';
+import { updateQuestion } from './offer.js';
 import { model } from './ui.js';
 
 // Only there while there is something newer.
@@ -25,16 +26,20 @@ export function renderUpdate(): void {
 export async function offerUpdate(): Promise<void> {
   const { state, version } = model.update;
   if (state === 'none' || state === 'installing') return;
-  const text = state === 'available'
-    ? 'Howl downloads it from GitHub, closes and opens again with your tabs. Private windows do not come back, and text you typed into a page is lost.'
-    : 'Howl closes and opens again with your tabs. Private windows do not come back, and running downloads are cancelled.';
-  const sure = await openOverlay('confirm', {
-    title: state === 'available' ? `Update to Howl ${version}?` : 'Restart Howl now?', text,
-    accept: state === 'available' ? 'Update and restart' : 'Restart', cancel: 'Not now',
+  void request('updateAnswered', {});
+  const sure = await openOverlay('confirm', state === 'available' ? updateQuestion(version) : {
+    title: 'Restart Howl now?', text: 'Howl closes and opens again with your tabs. Private windows do not come back, and running downloads are cancelled.',
+    accept: 'Restart', cancel: 'Not now',
   });
-  if (sure !== true) return;
+  if (sure === true) await installUpdate();
+}
+
+async function installUpdate(): Promise<void> {
   const problem = await request('installUpdate', {});
   if (!problem) return;
   const again = await openOverlay('confirm', { title: 'Howl was not updated', text: problem, accept: 'Try again', cancel: 'Close' });
-  if (again === true) await offerUpdate();
+  if (again === true) await installUpdate();
 }
+
+// The answer to the question Howl asked by itself was yes.
+on('command', ({ name }) => { if (name === 'install-update') void installUpdate(); });

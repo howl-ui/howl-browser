@@ -2,7 +2,7 @@
 
 find_program(NPM npm.cmd REQUIRED)
 set(ui ${CMAKE_SOURCE_DIR}/ui)
-set(ui_modules protocol dom bridge icons engines sketch ui tabs update address findbar bookmarksbar pages snow newtab settings history import bookmarks passwords secrets agent problem overlay menus panels)
+set(ui_modules protocol dom bridge icons engines sketch ui tabs offer update address findbar bookmarksbar pages snow newtab settings history import bookmarks passwords secrets agent problem overlay menus panels)
 set(ui_static index.html overlay.html base.css ui.css pages.css overlay.css)
 set(ui_sources "")
 set(ui_outputs "")

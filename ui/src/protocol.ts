@@ -223,6 +223,7 @@ export interface Requests {
   clearData: [{ kinds: Record<string, boolean>; minutes: number }, boolean];
   updateFilters: [Record<string, never>, { ok: boolean; filters: FilterInfo }];
   checkUpdate: [Record<string, never>, boolean]; // whether GitHub answered; an `update` message has the news
+  updateAnswered: [Record<string, never>, null]; // the user saw the offer, so Howl does not ask by itself any more
   installUpdate: [Record<string, never>, string]; // what went wrong, or ''
   chooseHomePicture: [Record<string, never>, string]; // what was wrong with the file, or ''
   removeHomePicture: [Record<string, never>, boolean];

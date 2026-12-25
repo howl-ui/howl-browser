@@ -138,6 +138,7 @@ export function settingsPage(): Page {
     const answered = await request('checkUpdate', {});
     checked = answered ? 'This is the newest version.' : 'GitHub could not be reached. Check the connection and try again.';
     showVersion();
+    await offerUpdate(); // asks only if there is one
   });
   const showVersion = () => {
     const { state, version: newer } = model.update;
@@ -233,7 +234,7 @@ export function settingsPage(): Page {
     section('Clear data', h('div', { class: 'clear' }, h('label', { class: 'check' }, 'Time range', range), ...boxes.map(b => b.element),
       h('div', { class: 'actions' }, clear, result))),
     section('Updates', setting('New versions', version, checkButton),
-      toggle('checkUpdates', 'Look for new versions every day', 'Asks GitHub, where Howl is published. Nothing is installed until you choose to.')),
+      toggle('checkUpdates', 'Look for new versions every day', 'Asks GitHub, where Howl is published. When there is one, Howl asks before it updates.')),
     section('About', logo('howl', 'about'), versions, h('p', { class: 'muted' }, 'Howl sends no telemetry. Filter lists by the EasyList authors, CC BY-SA 3.0. Public Suffix List by Mozilla, MPL 2.0. Passphrase words by the Electronic Frontier Foundation, CC BY 3.0 US. Made from Prospect Browser.')));
 
   let folderShown: string | null = null;

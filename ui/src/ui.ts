@@ -136,6 +136,7 @@ on('command', ({ name, tab }) => {
   else if (name === 'find') openFindBar();
   else if (name === 'menu') showMainMenu();
   else if (name === 'downloads') openDownloads();
+  else if (name === 'install-update') return; // update.ts
   else if (name === 'clear-data') document.getElementById('clear-data')?.scrollIntoView();
   else addressCommand(name);
 });

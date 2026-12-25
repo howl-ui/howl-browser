@@ -301,6 +301,10 @@ json BrowserWindow::Request(const std::string& method, const json& p) {
     ShellExecuteW(hwnd_, L"open", app().download_folder().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
     return true;
   }
+  if (method == "updateAnswered") {
+    app().UpdateAnswered();
+    return nullptr;
+  }
   if (method == "defaultBrowser") {
     ChooseDefaultBrowser(hwnd_);
     return true;

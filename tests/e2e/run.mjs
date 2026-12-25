@@ -563,12 +563,18 @@ test('updates: offered, checked, installed, and the tabs come back', async b => 
     await c.start();
     await until('the button is back', async () => /Update/.test(await button(c)));
     assert.equal(github.asked, asked);
+    await sleep(1000);
+    assert.equal(await c.panel(), ''); // answered before, so there is no question
+
+    // A newer one is worth a question, which Howl asks by itself.
+    github.version = '99.0.1';
+    await c.request('checkUpdate');
+    await c.quit();
+    await c.start();
+    await until('it asks by itself', async () => /Update to Howl 99\.0\.1\?/.test(await c.panel()));
     await c.go(`${A}/plain`);
     await c.openTab(`${A}/second`);
-
-    github.version = '99.0.1'; // came out in the meantime
-    await press(c);
-    await until('it asks', async () => /Update to Howl/.test(await c.panel()));
+    assert.match(await c.panel(), /Update to Howl/); // it waits
     await c.clickPanel('Update and restart');
     assert.equal(await c.exited, 0);
     assert.equal(own64(), 'new');
@@ -608,12 +614,22 @@ test('updates: looked for by itself, unless turned off', async b => {
     assert.equal(asked, 0);
     assert.equal(await shown(), false);
     await b.request('setSettings', { checkUpdates: true });
-    await until('it asks by itself', async () => asked === 1 && await shown(), 40000);
+    await until('it looks by itself', async () => asked === 1 && await shown(), 40000);
+    const asks = async () => /Update to Howl 99\.0\.0\?/.test(await b.panel());
+    await until('it asks by itself', asks);
+    assert.equal(await b.overlay.eval('document.activeElement === document.body'), true); // typing goes on where it was
+    // Without an answer it asks again at the next start, but not after a no.
+    await b.quit();
+    await b.start();
+    await until('it asks again', asks);
+    await b.clickPanel('Not now');
+    await until('it goes away', async () => (await b.panel()) === '');
     await b.quit();
     await b.start();
     assert.equal(await shown(), true);
     await sleep(33000);
     assert.equal(asked, 1); // once a day is enough
+    assert.equal(await b.panel(), '');
   } finally {
     delete process.env.HOWL_TEST_UPDATES;
     stand.close();

@@ -842,8 +842,9 @@ void BrowserWindow::RefreshPrompt() {
   const Prompt* show = nullptr;
   for (auto& p : prompts_) {
     if (p.tab != 0 && p.tab != active_) continue;
-    // The question about the default browser can wait for any other.
-    if (!show || show->kind == "default" || (p.tab == 0 && show->tab != 0 && p.kind != "default")) show = &p;
+    // What Howl asks by itself can wait for any other question.
+    auto waits = [](const Prompt& q) { return q.kind == "default" || q.kind == "update"; };
+    if (!show || (!waits(p) && (waits(*show) || (p.tab == 0 && show->tab != 0)))) show = &p;
   }
   int id = show ? show->id : 0;
   if (id == shown_prompt_) return;
@@ -903,6 +904,22 @@ void BrowserWindow::AskDefaultBrowser() {
             [this](const json& value) {
               if (value == true) ChooseDefaultBrowser(hwnd_);
             });
+}
+
+bool BrowserWindow::AskUpdate(const std::string& version) {
+  if (fullscreen_ || closing_ || IsIconic(hwnd_) || !overlay_ || !overlay_->ready() || !ui_->ready()) return false;
+  AddPrompt(0, "update", {{"version", version}}, [this](const json& value) {
+    if (!value.is_boolean()) return;  // the window closed: ask again another time
+    app().UpdateAnswered();
+    if (value == true) ui_->Post({{"type", "command"}, {"name", "install-update"}});
+  });
+  return true;
+}
+bool BrowserWindow::AsksUpdate() const {
+  return std::any_of(prompts_.begin(), prompts_.end(), [](const Prompt& p) { return p.kind == "update"; });
+}
+void BrowserWindow::DropUpdateQuestion() {
+  if (std::erase_if(prompts_, [](const Prompt& p) { return p.kind == "update"; })) RefreshPrompt();
 }
 
 void BrowserWindow::HideFromCapture(bool hide) {
