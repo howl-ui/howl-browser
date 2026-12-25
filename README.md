@@ -1,6 +1,6 @@
 <p align="center"><img src="resources/art/howl.png" width="160" alt=""></p>
 <h1 align="center">Howl</h1>
-<p align="center">A quiet, dark web browser for Windows 11, with ad blocking built in.</p>
+<p align="center">A quiet, dark web browser for Windows 11, with ad blocking built in. There is a first test version for Android too.</p>
 
 ![Howl's start page: the logo above a search box drawn like a pencil line](docs/screenshots/start.png)
 
@@ -23,7 +23,16 @@ Download `HowlBrowserSetup.exe` from the [latest release](https://github.com/how
 
 The programs are not signed yet, so Windows may warn you the first time.
 
+## Android
+
+**This is a test version. It was built and its ad blocker was tested on a computer, but nobody has tried the app on a phone yet.** Please [report what breaks](https://github.com/howl-ui/howl-browser/issues).
+
+Get `HowlBrowser-Android-1.0.0.apk` from [its release](https://github.com/howl-ui/howl-browser/releases/tag/android-v1.0.0), open it on a phone with Android 10 or later, and allow the install when Android asks. It has the same block lists, search engines and snowy start page, with tabs, private tabs, bookmarks and history. The password vault, bookmark import and start page picture are only in Howl for Windows. It runs on the WebView engine that Android already has.
+
 ## Good to know
+
+These are about Howl for Windows.
+
 
 - Windows 11 only.
 - There are no extensions and no sync.
@@ -38,7 +47,9 @@ You need Visual Studio 2022 or later with "Desktop development with C++", and No
 .\build.cmd
 ```
 
-The browser and its installer end up in `build\release`. [docs/DEVELOPING.md](docs/DEVELOPING.md) explains how it works inside, how to run the tests, and what is known not to work.
+The browser and its installer end up in `build\release`. Howl for Android needs only the Android SDK and a JDK: `.\android\build.ps1`.
+
+[docs/DEVELOPING.md](docs/DEVELOPING.md) explains how it works inside, how to run the tests, and what is known not to work.
 
 ## Credits
 
