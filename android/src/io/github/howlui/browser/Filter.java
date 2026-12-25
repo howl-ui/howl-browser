@@ -147,6 +147,23 @@ final class Filter {
         }
     }
 
+    /** The kinds a request may be of, from its Accept header and its path. Several when they do not settle it. */
+    static int typesOf(String accept, String path) {
+        if (accept.startsWith("text/css")) return STYLESHEET;
+        if (accept.startsWith("text/html")) return SUBDOCUMENT;
+        if (accept.startsWith("image/")) return IMAGE;
+        int dot = path.lastIndexOf('.');
+        switch (dot < path.lastIndexOf('/') ? "" : lower(path.substring(dot + 1))) {
+            case "js": case "mjs": return SCRIPT;
+            case "css": return STYLESHEET;
+            case "woff": case "woff2": case "ttf": case "otf": return FONT;
+            case "mp4": case "webm": case "m3u8": case "ts": case "m4s": case "mp3": case "m4a": return MEDIA | XHR;
+            case "png": case "jpg": case "jpeg": case "gif": case "webp": case "svg": case "avif": return IMAGE | XHR;
+            case "json": return XHR;
+            default: return SCRIPT | XHR | PING | MEDIA | OTHER;
+        }
+    }
+
     private void addRule(String line) {
         int flags = 0;
         if (line.startsWith("@@")) {

@@ -32,6 +32,7 @@ public final class Tests {
         expressions();
         exceptions();
         hiding();
+        versions();
         bundled(lists);
         System.out.println(passed + " checks passed, " + failed + " failed");
         if (failed > 0) System.exit(1);
@@ -113,6 +114,10 @@ public final class Tests {
         check(e.shouldBlock("https://pop.test/a", "site.test", Filter.POPUP), "popup");
         check(!e.shouldBlock("https://pop.test/a", "site.test", Filter.SCRIPT), "not a popup");
         check(e.shouldBlock("https://doc.test/a", "site.test", Filter.DOCUMENT), "document");
+        check(e.shouldBlock("https://img.test/a", "site.test", Filter.typesOf("image/avif,image/webp,*/*;q=0.8", "/a")), "type from the header");
+        check(!e.shouldBlock("https://img.test/a", "site.test", Filter.typesOf("*/*", "/a.js")), "type from the name");
+        same(Filter.typesOf("text/html,*/*", "/x.js"), Filter.SUBDOCUMENT, "the header goes first");
+        same(Filter.typesOf("*/*", "/v1.2/ads"), Filter.typesOf("*/*", "/ads"), "a dot in a folder is no ending");
         check(!e.shouldBlock("https://csp.test/a", "site.test", Filter.SCRIPT), "an option it does not know");
     }
 
@@ -154,6 +159,14 @@ public final class Tests {
         same(e.hiddenSelectors("other.test"), List.of(".ad"), "hidden on other.test");
         same(e.hiddenSelectors("example.com").size(), 2, "hidden on example.com");
         check(e.hiddenSelectors("nothing.test").isEmpty(), "hidden on nothing.test");
+    }
+
+    private static void versions() {
+        same(Version.of("HowlBrowser-Android-1.2.0.apk"), "1.2.0", "version in a name");
+        for (String name : new String[]{"HowlBrowser.exe", "HowlBrowser-Android-1.2.apk", "HowlBrowser-Android-1.2.0.apk.exe", "x/HowlBrowser-Android-1.2.0.apk"})
+            check(Version.of(name) == null, "no version in " + name);
+        check(Version.newer("1.0.1", "1.0.0") && Version.newer("1.10.0", "1.9.9") && Version.newer("2.0.0", "1.99.99"), "newer");
+        check(!Version.newer("1.0.0", "1.0.0") && !Version.newer("1.9.9", "1.10.0"), "not newer");
     }
 
     private static void bundled(Path lists) throws Exception {
