@@ -22,6 +22,7 @@ struct Settings {
   bool ask_download = false;
   bool blocking = true;
   bool update_filters = true;
+  bool check_updates = true;  // for new versions of Howl; installing one is always a choice
   int suspend_minutes = 15;  // 0: never
   bool smartscreen = false;
   bool offer_passwords = true;  // to save logins in the vault

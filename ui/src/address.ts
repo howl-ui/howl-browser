@@ -6,6 +6,7 @@ import { editBookmark, rectOf, showMainMenu } from './menus.js';
 import { BOOKMARKS_BAR, OTHER_BOOKMARKS, type Security, type Suggestion, type Tab } from './protocol.js';
 import { siteIcons } from './bookmarksbar.js';
 import { activeTab, model, openDownloads } from './ui.js';
+import { updateButton } from './update.js';
 
 const command = (name: string) => () => send({ type: 'command', name });
 const back = iconButton('back', 'Back (Alt+Left)', command('back'));
@@ -33,7 +34,7 @@ downloads.append(bar);
 const menu = iconButton('settings', 'Settings and more (Alt+F)', () => void showMainMenu());
 menu.id = 'menu-button';
 menu.setAttribute('aria-haspopup', 'menu');
-byId('toolbar').append(back, forward, reload, address, shield, downloads, menu);
+byId('toolbar').append(back, forward, reload, address, shield, downloads, updateButton, menu);
 
 security.onclick = () => void openOverlay('site', { anchor: rectOf(security) });
 shield.onclick = () => void openOverlay('shield', { anchor: rectOf(shield) });

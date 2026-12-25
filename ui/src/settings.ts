@@ -5,6 +5,7 @@ import { RANGES } from './history.js';
 import type { Page } from './pages.js';
 import type { FilterInfo, Settings } from './protocol.js';
 import { model } from './ui.js';
+import { offerUpdate, updateLabel } from './update.js';
 
 const set = (change: Partial<Settings>) => request('setSettings', change);
 let nextId = 1;
@@ -108,6 +109,27 @@ export function settingsPage(): Page {
     else lists.textContent = `The lists could not be updated. Check the connection and try again. ${filters.rules.toLocaleString()} rules are active.`;
   });
 
+  // ---- New versions
+  const version = h('span', { aria: { role: 'status' } });
+  let installed = '';
+  let checked = ''; // how the last check on this page went
+  const checkButton = button('Check now', async () => {
+    if (model.update.state !== 'none') return offerUpdate();
+    checkButton.disabled = true;
+    checkButton.textContent = 'Checking';
+    const answered = await request('checkUpdate', {});
+    checked = answered ? 'This is the newest version.' : 'GitHub could not be reached. Check the connection and try again.';
+    showVersion();
+  });
+  const showVersion = () => {
+    const { state, version: newer } = model.update;
+    checkButton.disabled = state === 'installing';
+    checkButton.textContent = state === 'none' ? 'Check now' : state === 'installing' ? 'Updating' : state === 'ready' ? 'Restart' : 'Update';
+    version.textContent = [installed && `You have Howl ${installed}.`,
+      state === 'none' ? checked : state === 'available' ? `Howl ${newer} is out.` : `${updateLabel()}.`].filter(Boolean).join(' ');
+  };
+  updates.push(showVersion);
+
   // ---- Site exceptions
   const sites = h('div', { class: 'exceptions' });
   const drawSites = async () => {
@@ -188,6 +210,8 @@ export function settingsPage(): Page {
     section('Downloads', folderRow, toggle('askDownload', 'Ask where to save each file')),
     section('Clear data', h('div', { class: 'clear' }, h('label', { class: 'check' }, 'Time range', range), ...boxes.map(b => b.element),
       h('div', { class: 'actions' }, clear, result))),
+    section('Updates', setting('New versions', version, checkButton),
+      toggle('checkUpdates', 'Look for new versions every day', 'Asks GitHub, where Howl is published. Nothing is installed until you choose to.')),
     section('About', logo('howl', 'about'), versions, h('p', { class: 'muted' }, 'Howl sends no telemetry. Filter lists by the EasyList authors, CC BY-SA 3.0. Public Suffix List by Mozilla, MPL 2.0. Passphrase words by the Electronic Frontier Foundation, CC BY 3.0 US. Made from Prospect Browser.')));
 
   let folderShown: string | null = null;
@@ -200,6 +224,8 @@ export function settingsPage(): Page {
       void drawSites();
       void request('about', {}).then(about => {
         folder.textContent = about.downloadFolder;
+        installed = about.version;
+        showVersion();
         versions.textContent = `Howl ${about.version}, WebView2 Runtime ${about.engine}`;
         showLists(about.filters);
       });

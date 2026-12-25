@@ -133,6 +133,23 @@ body { display: flex; flex-direction: column; background: var(--background); }
 #downloads-button { position: relative; }
 #downloads-button .bar { position: absolute; inset: auto 6px 3px; height: 3px; background: var(--pencil); border-radius: 2px; overflow: hidden; }
 #downloads-button .bar i { display: block; height: 100%; width: 100%; background: var(--paper); transform-origin: left; }
+#update-button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  height: 28px;
+  margin: 0 5px;
+  padding: 0 10px;
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 600;
+  transition: background-color var(--quick);
+}
+#update-button .icon { font-size: 12px; width: 12px; }
+#update-button:hover:not(:disabled) { background: #fff; }
+#update-button:disabled { background: var(--pencil); color: var(--smudge); }
+#update-button:disabled .icon { animation: spin 1.6s linear infinite; }
 
 /* ---- Bookmarks bar and find bar */
 #bookmarks-bar { display: flex; align-items: center; gap: 4px; height: 32px; padding: 0 8px 4px; background: var(--surface); }

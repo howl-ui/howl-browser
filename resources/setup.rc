@@ -4,8 +4,8 @@
 1 24 "app.manifest"
 
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION 1,0,0,0
-PRODUCTVERSION 1,0,0,0
+FILEVERSION HOWL_VERSION_NUMBERS
+PRODUCTVERSION HOWL_VERSION_NUMBERS
 FILEOS 0x40004
 FILETYPE 0x1
 BEGIN
@@ -14,11 +14,11 @@ BEGIN
     BLOCK "040904B0"
     BEGIN
       VALUE "FileDescription", "Howl Browser Setup"
-      VALUE "FileVersion", "1.0.0"
+      VALUE "FileVersion", HOWL_VERSION
       VALUE "InternalName", "HowlBrowserSetup"
       VALUE "OriginalFilename", "HowlBrowserSetup.exe"
       VALUE "ProductName", "Howl Browser"
-      VALUE "ProductVersion", "1.0.0"
+      VALUE "ProductVersion", HOWL_VERSION
     END
   END
   BLOCK "VarFileInfo"

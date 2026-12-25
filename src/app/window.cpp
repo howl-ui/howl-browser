@@ -757,6 +757,7 @@ void BrowserWindow::SendEverything(UiView& to) {
   to.Post({{"type", "settings"}, {"settings", app().settings().ToJson()}});
   to.Post({{"type", "bookmarks"}, {"items", BookmarkList()}});
   to.Post(app().passwords().State());
+  to.Post(app().UpdateInfo());
   to.Post({{"type", "downloads"}, {"items", app().downloads().List(private_)}, {"summary", app().downloads().Summary(private_)}});
   if (&to == ui_.get()) {
     sent_icons_.clear();

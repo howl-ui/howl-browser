@@ -5,7 +5,7 @@
 ![Howl's start page: the logo above a search box drawn like a pencil line](docs/screenshots/start.png)
 
 - **Blocks ads and trackers** with EasyList and EasyPrivacy, about 116,000 rules. The shield counts what was blocked and turns blocking off for a single site.
-- **No telemetry.** Howl itself only contacts easylist.to, to keep the block lists fresh, and you can turn that off.
+- **No telemetry.** Howl itself contacts easylist.to, to keep the block lists fresh, and GitHub, to look for new versions. You can turn both off.
 - **Your search engine, one click away**: DuckDuckGo to begin with, or Brave, Startpage, Google, Bing, Ecosia, Kagi, or an address of your own.
 - **A password vault** on your own computer, encrypted with a master password only you know. It fills a login only when you ask it to.
 - **Private windows** keep history, cookies and site data in memory only.

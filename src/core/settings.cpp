@@ -49,6 +49,7 @@ json Settings::ToJson() const {
           {"askDownload", ask_download},
           {"blocking", blocking},
           {"updateFilters", update_filters},
+          {"checkUpdates", check_updates},
           {"suspendMinutes", suspend_minutes},
           {"smartscreen", smartscreen},
           {"offerPasswords", offer_passwords},
@@ -90,6 +91,7 @@ void Settings::Merge(const json& j) {
   flag("askDownload", ask_download);
   flag("blocking", blocking);
   flag("updateFilters", update_filters);
+  flag("checkUpdates", check_updates);
   flag("smartscreen", smartscreen);
   flag("offerPasswords", offer_passwords);
   flag("breachCheck", breach_check);

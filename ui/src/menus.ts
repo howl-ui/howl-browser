@@ -5,6 +5,7 @@ import type { FormField, MenuItem, Rect } from './protocol.js';
 import { BOOKMARKS_BAR, OTHER_BOOKMARKS } from './protocol.js';
 import { pinnable, pinPage } from './newtab.js';
 import { activeTab, model } from './ui.js';
+import { offerUpdate, updateLabel } from './update.js';
 
 export function rectOf(element: Element): Rect {
   const { x, y, width, height } = element.getBoundingClientRect();
@@ -71,12 +72,14 @@ export async function showMainMenu(): Promise<void> {
       ],
     },
     ...(model.vault.unlocked ? [{ id: 'lock-passwords', label: 'Lock passwords', icon: 'lock' }] : []),
+    ...(model.update.state === 'none' ? [] : [{ id: 'update', label: updateLabel(), icon: 'update', enabled: model.update.state !== 'installing' }]),
     { id: 'settings', label: 'Settings', icon: 'settings' },
     { id: 'quit', label: 'Exit', icon: 'windowClose' },
   ];
   const id = await openOverlay('menu', { items, anchor: rectOf(byId('menu-button')), width: 290 });
   if (chooseEngine(id)) return;
-  if (id === 'pin-page') pinPage(tab!.url, tab!.title);
+  if (id === 'update') await offerUpdate();
+  else if (id === 'pin-page') pinPage(tab!.url, tab!.title);
   else if (typeof id === 'string') send({ type: 'command', name: id });
 }
 

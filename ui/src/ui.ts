@@ -7,8 +7,9 @@ import { icon } from './icons.js';
 import { rectOf, showMainMenu } from './menus.js';
 import { focusStartPage } from './newtab.js';
 import { renderPage } from './pages.js';
-import type { Bookmark, Download, DownloadSummary, PixelRect, Settings, VaultState, WindowState } from './protocol.js';
+import type { Bookmark, Download, DownloadSummary, PixelRect, Settings, UpdateInfo, VaultState, WindowState } from './protocol.js';
 import { renderTabs } from './tabs.js';
+import { renderUpdate } from './update.js';
 
 // What native code last told us. Everything on screen is derived from this.
 export const model = {
@@ -18,6 +19,7 @@ export const model = {
   downloads: [] as Download[],
   summary: { active: 0, progress: -1 } as DownloadSummary,
   vault: { exists: false, unlocked: false, damaged: 0, helloAvailable: false, hello: false } as VaultState,
+  update: { state: 'none', version: '' } as UpdateInfo,
   vaultVersion: 0, // grows with every change, so that the manager knows when to ask again
   icons: new Map<string, string>(),
 };
@@ -72,6 +74,7 @@ export function render(): void {
   if (!tab) return;
   renderTabs(state);
   renderAddress(tab);
+  renderUpdate();
   renderBookmarksBar();
   renderPage(tab);
   reportLayout();
@@ -102,6 +105,10 @@ on('downloads', message => {
 on('vault', message => {
   model.vault = message;
   model.vaultVersion++;
+  render();
+});
+on('update', message => {
+  model.update = message;
   render();
 });
 on('downloadStarted', message => {

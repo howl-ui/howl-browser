@@ -64,6 +64,7 @@ export interface Settings {
   askDownload: boolean;
   blocking: boolean;
   updateFilters: boolean;
+  checkUpdates: boolean;
   suspendMinutes: number;
   smartscreen: boolean;
   offerPasswords: boolean;
@@ -112,6 +113,12 @@ export interface FilterInfo {
   rules: number;
   updated: number;
   updating: boolean;
+}
+
+// A newer version of Howl. "ready" is installed and waits for a restart.
+export interface UpdateInfo {
+  state: 'none' | 'available' | 'installing' | 'ready';
+  version: string;
 }
 
 export interface SiteInfo {
@@ -206,6 +213,8 @@ export interface Requests {
   defaultBrowser: [Record<string, never>, boolean];
   clearData: [{ kinds: Record<string, boolean>; minutes: number }, boolean];
   updateFilters: [Record<string, never>, { ok: boolean; filters: FilterInfo }];
+  checkUpdate: [Record<string, never>, boolean]; // whether GitHub answered; an `update` message has the news
+  installUpdate: [Record<string, never>, string]; // what went wrong, or ''
   chooseFolder: [Record<string, never>, string | null];
   siteInfo: [Record<string, never>, SiteInfo | null];
   vaultState: [Record<string, never>, VaultState];
@@ -292,6 +301,7 @@ export type Incoming =
   | { type: 'settings'; settings: Settings }
   | { type: 'bookmarks'; items: Bookmark[] }
   | ({ type: 'vault' } & VaultState)
+  | ({ type: 'update' } & UpdateInfo)
   | { type: 'downloads'; items: Download[]; summary: DownloadSummary }
   | { type: 'downloadStarted'; private: boolean }
   | { type: 'response'; id: number; result?: unknown; error?: string }

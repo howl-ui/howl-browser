@@ -9,6 +9,7 @@
 
 #include "app/net.h"
 #include "app/resources.h"
+#include "core/update.h"
 #include "setup/install.h"
 
 namespace howl {
@@ -18,6 +19,7 @@ namespace fs = std::filesystem;
 static constexpr wchar_t kMessageClass[] = L"HowlBrowserMessages";
 static constexpr UINT kRunPosted = WM_APP + 1;
 static constexpr int64_t kFilterAge = 4 * 86400000ll;  // EasyList asks for a check every four days
+static constexpr int64_t kUpdateAge = 86400000ll;
 
 void Log(const std::string& text) { OutputDebugStringW(Widen("[HowlBrowser] " + text + "\n").c_str()); }
 
@@ -52,10 +54,12 @@ int App::Run(int show) {
   LocalFree(argv);
 
   data_ = KnownFolder(FOLDERID_LocalAppData) / L"HowlBrowser";
+  std::wstring data_argument;
   std::wstring instance = L"Local\\HowlBrowser";
   std::erase_if(args, [&](const std::wstring& a) {
     if (!a.starts_with(L"--data-dir=")) return false;
     data_ = fs::absolute(a.substr(11));
+    data_argument = L" \"--data-dir=" + data_.wstring() + L"\"";
     ask_default_ = false;  // links would open in the main profile, not in this one
     std::string path = Lower(Narrow(data_.wstring()));
     instance += Widen("-" + HashHex(path.data(), path.size()));
@@ -63,6 +67,10 @@ int App::Run(int show) {
   });
   for (auto& a : args) {
     if (a == L"--just-asked") ask_default_ = false;  // the installer did, a moment ago
+    if (a == L"--updated") {
+      updated_ = true;
+      ask_default_ = false;
+    }
     if (a == L"--ask-default") ask_default_ = true;  // for tests, which have their own data folder
   }
   for (auto& a : args) {  // relative file names must survive the hand-over to another process
@@ -118,6 +126,10 @@ int App::Run(int show) {
 
   try {
     OpenProfile();
+    if (std::string found = storage_->Meta("updateVersion"); settings_.check_updates && IsNewer(found, HOWL_VERSION)) {
+      update_state_ = "available";
+      update_version_ = found;
+    }
     // The engine starts with the first view and needs a third of a second for it. So the window
     // comes as early as possible, and the rest gets ready meanwhile.
     OpenArguments(args, true);
@@ -145,6 +157,18 @@ int App::Run(int show) {
   storage_.reset();
   env_ = nullptr;
   ReleaseMutex(mutex);
+  if (restart_) {
+    wchar_t self[MAX_PATH * 4];
+    GetModuleFileNameW(nullptr, self, ARRAYSIZE(self));
+    std::wstring command = L"\"" + std::wstring(self) + L"\" --updated" + data_argument;
+    STARTUPINFOW start{sizeof start};
+    PROCESS_INFORMATION process{};
+    if (CreateProcessW(self, command.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &start, &process)) {
+      AllowSetForegroundWindow(process.dwProcessId);
+      CloseHandle(process.hThread);
+      CloseHandle(process.hProcess);
+    }
+  }
   return (int)msg.wParam;
 }
 
@@ -184,7 +208,7 @@ void App::OpenArguments(const std::vector<std::wstring>& args, bool first_run) {
     Session session = storage_->LoadSession();
     bool clean = storage_->Meta("clean") != "0";
     storage_->SetMeta("clean", "0");
-    if ((settings_.startup == "restore" || !clean) && !is_private)
+    if ((settings_.startup == "restore" || !clean || updated_) && !is_private)
       for (auto& w : session) NewWindow(false, &w);
   }
   BrowserWindow* window = new_window ? nullptr : LastWindow(is_private);
@@ -264,6 +288,8 @@ void App::EngineCrashed() {
 }
 
 void App::PanelsReady() {
+  if (std::exchange(updated_, false) && !activation_order_.empty())
+    activation_order_.back()->Toast(std::string("Howl was updated to ") + HOWL_VERSION);
   if (!std::exchange(ask_default_, false) || IsDefaultBrowser() || activation_order_.empty()) return;
   activation_order_.back()->AskDefaultBrowser();
 }
@@ -339,6 +365,11 @@ void App::Tick() {
   if (settings_.update_filters && !filters_updating_) {
     std::string checked = storage_->Meta("filtersChecked");
     if (NowMs() - (checked.empty() ? 0 : std::stoll(checked)) > kFilterAge) UpdateFilters(nullptr);
+  }
+  if (!restart_) RemoveReplaced();
+  if (settings_.check_updates && update_state_ == "none") {
+    std::string checked = storage_->Meta("updateChecked");
+    if (NowMs() - (checked.empty() ? 0 : std::stoll(checked)) > kUpdateAge) CheckForUpdate(nullptr);
   }
 }
 
@@ -556,6 +587,82 @@ void App::UpdateFilters(std::function<void(bool)> done) {
       if (done) done(ok);
     });
   }).detach();
+}
+
+// ---- New versions
+
+static constexpr wchar_t kLatest[] = L"/repos/howl-ui/howl-browser/releases/latest";
+
+static std::optional<Release> LatestRelease() {
+  std::string text;
+  if (!Download(L"api.github.com", kLatest, L"Accept: application/vnd.github+json", text)) return {};
+  return ParseRelease(text);
+}
+
+json App::UpdateInfo() const { return {{"type", "update"}, {"state", update_state_}, {"version", update_version_}}; }
+
+void App::SetUpdate(const char* state, const std::string& version) {
+  update_state_ = state;
+  update_version_ = version;
+  Broadcast(UpdateInfo());
+}
+
+void App::CheckForUpdate(std::function<void(bool)> done) {
+  if (update_checking_ || update_state_ == "installing" || update_state_ == "ready") {
+    if (done) done(true);
+    return;
+  }
+  update_checking_ = true;
+  std::thread([this, done] {
+    auto release = LatestRelease();
+    Post([this, release, done] {
+      update_checking_ = false;
+      // After a failure, wait an hour instead of trying on every tick.
+      storage_->SetMeta("updateChecked", std::to_string(release ? NowMs() : NowMs() - kUpdateAge + 3600000));
+      if (release && update_state_ != "installing" && update_state_ != "ready") {
+        bool newer = IsNewer(release->version, HOWL_VERSION);
+        // Kept, so that the button is there at the next start too, without asking again.
+        storage_->SetMeta("updateVersion", newer ? release->version : "");
+        SetUpdate(newer ? "available" : "none", newer ? release->version : "");
+      }
+      if (done) done(release.has_value());
+    });
+  }).detach();
+}
+
+void App::InstallUpdate(std::function<void(std::string)> done) {
+  if (update_state_ == "ready") {
+    done("");
+    return Restart();
+  }
+  if (update_state_ != "available") return done("There is no new version to install.");
+  SetUpdate("installing", update_version_);
+  std::thread([this, done] {
+    // Asked again, because the offer may be days old.
+    std::string program, error;
+    auto release = LatestRelease();
+    if (!release) error = "GitHub could not be reached. Check the connection and try again.";
+    else if (!IsNewer(release->version, HOWL_VERSION)) error = "The new version is no longer available.";
+    else if (!Download(L"github.com", Widen("/howl-ui/howl-browser/releases/download/v" + release->version + "/" + kProgramAsset), nullptr, program))
+      error = "The download did not finish. Check the connection and try again.";
+    else if (!Matches(program, *release)) error = "The download is damaged, so nothing was changed. Try again later.";
+    Post([this, error, program = std::move(program), version = release ? release->version : std::string(), done]() mutable {
+      // Here and not in the thread, so that closing Howl cannot come between its two steps.
+      if (error.empty()) error = Narrow(ReplaceSelf(program, version));
+      if (version.empty()) version = update_version_;
+      SetUpdate(error.empty() ? "ready" : IsNewer(version, HOWL_VERSION) ? "available" : "none", version);
+      if (error.empty()) storage_->SetMeta("updateVersion", "");
+      done(error);
+      // Downloads are not cut off without asking. The button offers the restart from now on.
+      if (error.empty() && !downloads_.ActiveCount()) Restart();
+    });
+  }).detach();
+}
+
+void App::Restart() {
+  if (quitting_) return;
+  restart_ = true;
+  Post([this] { Quit(nullptr, true); });
 }
 
 // ---- Clearing data

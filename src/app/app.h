@@ -61,6 +61,12 @@ class App {
   json FilterInfo();
   void UpdateFilters(std::function<void(bool)> done);
   void ClearData(const json& kinds, int64_t from, std::function<void(bool)> done);
+
+  // New versions of Howl come from its page on GitHub.
+  json UpdateInfo() const;
+  void CheckForUpdate(std::function<void(bool)> done);  // whether there was an answer
+  void InstallUpdate(std::function<void(std::string)> done);  // what went wrong, or ""; then restarts
+  void Restart();  // with the same tabs
   std::filesystem::path download_folder() const;
 
   std::vector<std::vector<std::pair<int, SessionTab>>> closed_tabs;  // each entry was closed together
@@ -73,6 +79,7 @@ class App {
   void OpenProfile();
   void LoadFilters();
   void Tick();
+  void SetUpdate(const char* state, const std::string& version);
   void WithProfile(std::function<void(ICoreWebView2Profile*, ICoreWebView2*)> f);
 
   std::filesystem::path data_;
@@ -86,12 +93,17 @@ class App {
   std::shared_ptr<const FilterEngine> filters_;
   std::vector<std::function<void()>> filter_waiters_;
   bool filters_updating_ = false;
+  std::string update_state_ = "none";  // then "available", "installing" and "ready" for a restart
+  std::string update_version_;
+  bool update_checking_ = false;
   std::vector<std::unique_ptr<BrowserWindow>> windows_;
   std::vector<BrowserWindow*> activation_order_;  // most recent last
   std::map<UINT_PTR, std::function<void()>> timers_;
   UINT_PTR next_timer_ = 1;
   Session saved_session_;
   bool ask_default_ = true;
+  bool updated_ = false;  // this start follows an update
+  bool restart_ = false;
   bool session_pending_ = false, quitting_ = false, engine_restarting_ = false;
   int engine_crashes_ = 0;
   std::unordered_map<std::string, std::string> icons_;  // key -> data URL

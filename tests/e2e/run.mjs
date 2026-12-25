@@ -3,7 +3,10 @@
 // The timing test is left out of parts, because it only means something on a quiet computer.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Browser, sleep, until } from './browser.mjs';
@@ -365,6 +368,8 @@ test('private windows leave nothing on disk', async b => {
 
 // Says "not now" only: "yes" would register this build with Windows and open its settings.
 test('every start asks about the default browser', async b => {
+  const key = 'HKCU\\Software\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\https\\UserChoice';
+  if (execFileSync('reg', ['query', key, '/v', 'ProgId']).includes('HowlBrowser.Document')) return console.log('      skipped: Howl is the default browser here');
   assert.equal(await b.panel(), '');
   for (let i = 0; i < 2; i++) {
     await b.quit();
@@ -380,6 +385,125 @@ test('every start asks about the default browser', async b => {
   await b.start('--ask-default', '--just-asked');
   await sleep(1500);
   assert.equal(await b.panel(), '');
+});
+
+// A copy of the browser in a folder of its own replaces itself. The "new version" is the same
+// program with a few bytes at its end, served by a stand-in for GitHub.
+test('updates: offered, checked, installed, and the tabs come back', async b => {
+  await b.quit();
+  const folder = mkdtempSync(join(tmpdir(), 'howl-update-'));
+  const own = join(folder, 'HowlBrowser.exe');
+  copyFileSync(exe, own);
+  appendFileSync(own, 'old');
+  const fresh = Buffer.concat([readFileSync(exe), Buffer.from('new')]);
+  const github = { version: '99.0.0', digest: createHash('sha256').update(fresh).digest('hex'), asked: 0 };
+  const stand = createServer((request, response) => {
+    if (request.url === '/repos/howl-ui/howl-browser/releases/latest') {
+      github.asked++;
+      return response.end(JSON.stringify({ tag_name: `v${github.version}`, assets: [{ name: 'HowlBrowser.exe', size: fresh.length, digest: `sha256:${github.digest}` }] }));
+    }
+    if (request.url === `/howl-ui/howl-browser/releases/download/v${github.version}/HowlBrowser.exe`) return response.end(fresh);
+    return response.writeHead(404).end();
+  });
+  await new Promise(done => stand.listen(0, '127.0.0.1', done));
+  process.env.HOWL_TEST_UPDATES = String(stand.address().port);
+  const own64 = () => readFileSync(own).toString('latin1').slice(-3);
+  const button = c => c.ui.eval(`(e => e.hidden ? '' : e.innerText.trim())(document.getElementById('update-button'))`);
+  const press = c => c.ui.eval(`document.getElementById('update-button').click()`, true);
+  const c = new Browser(own);
+  try {
+    await c.start();
+    await c.request('setSettings', { startup: 'newtab' }); // the tabs come back all the same
+    await c.go(`${A}/plain`);
+    await c.openTab(`${A}/second`);
+    assert.equal(await button(c), '');
+
+    // The same version, an older one and nonsense are no news.
+    for (const version of [(await c.request('about')).version, '1.0.0', '99.0', 'x']) {
+      github.version = version;
+      await c.request('checkUpdate');
+      assert.equal(await button(c), '');
+    }
+    github.version = '99.0.0';
+    assert.equal(await c.request('checkUpdate'), true);
+    await until('the button is there', async () => /Update/.test(await button(c)));
+
+    // Saying no changes nothing, and neither does a download that is not what GitHub described.
+    await press(c);
+    await until('it asks', async () => /Update to Howl 99\.0\.0\?/.test(await c.panel()));
+    await c.clickPanel('Not now');
+    const right = github.digest;
+    github.digest = '0'.repeat(64);
+    await press(c);
+    await until('it asks again', async () => /Update to Howl/.test(await c.panel()));
+    await c.clickPanel('Update and restart');
+    await until('it refuses', async () => /not updated[^]*damaged/.test(await c.panel()));
+    assert.equal(own64(), 'old');
+    assert.deepEqual(readdirSync(folder), ['HowlBrowser.exe']);
+    await c.clickPanel('Close');
+    github.digest = right;
+
+    // The offer survives a restart without another question to GitHub.
+    const asked = github.asked;
+    await c.quit();
+    await c.start();
+    await until('the button is back', async () => /Update/.test(await button(c)));
+    assert.equal(github.asked, asked);
+    await c.go(`${A}/plain`);
+    await c.openTab(`${A}/second`);
+
+    github.version = '99.0.1'; // came out in the meantime
+    await press(c);
+    await until('it asks', async () => /Update to Howl/.test(await c.panel()));
+    await c.clickPanel('Update and restart');
+    assert.equal(await c.exited, 0);
+    assert.equal(own64(), 'new');
+    c.ui = await c.target('howl.invalid/index.html');
+    c.overlay = await c.target('howl.invalid/overlay.html');
+    await until('the tabs are back', async () => { const s = await c.state().catch(() => null); return s && ['Plain', 'Second'].every(t => s.tabs.some(x => x.title === t)); });
+    await until('it says so', async () => /was updated/.test(await c.panel()));
+    // By itself, half a minute after the start, it removes the old program.
+    await until('the old program is gone', () => !existsSync(join(folder, 'HowlBrowser.old')), 45000);
+    assert.deepEqual(readdirSync(folder), ['HowlBrowser.exe']);
+  } finally {
+    delete process.env.HOWL_TEST_UPDATES;
+    await c.command('quit').catch(() => {});
+    await until('it is closed', async () => !(await c.list()).length, 10000).catch(() => {});
+    c.kill();
+    stand.close();
+    await sleep(2000);
+    c.clean();
+    rmSync(folder, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+  }
+});
+
+test('updates: looked for by itself, unless turned off', async b => {
+  await b.quit();
+  let asked = 0;
+  const stand = createServer((request, response) => {
+    if (request.url.startsWith('/repos/')) asked++;
+    response.end(JSON.stringify({ tag_name: 'v99.0.0', assets: [{ name: 'HowlBrowser.exe', size: 5, digest: `sha256:${'a'.repeat(64)}` }] }));
+  });
+  await new Promise(done => stand.listen(0, '127.0.0.1', done));
+  process.env.HOWL_TEST_UPDATES = String(stand.address().port);
+  const shown = () => b.ui.eval(`!document.getElementById('update-button').hidden`);
+  try {
+    await b.start();
+    await b.request('setSettings', { checkUpdates: false });
+    await sleep(33000);
+    assert.equal(asked, 0);
+    assert.equal(await shown(), false);
+    await b.request('setSettings', { checkUpdates: true });
+    await until('it asks by itself', async () => asked === 1 && await shown(), 40000);
+    await b.quit();
+    await b.start();
+    assert.equal(await shown(), true);
+    await sleep(33000);
+    assert.equal(asked, 1); // once a day is enough
+  } finally {
+    delete process.env.HOWL_TEST_UPDATES;
+    stand.close();
+  }
 });
 
 test('30 tabs stay responsive', async b => {

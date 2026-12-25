@@ -22,6 +22,7 @@ using Microsoft::WRL::ComPtr;
 static constexpr wchar_t kId[] = L"HowlBrowser";
 static constexpr wchar_t kName[] = L"Howl Browser";  // "Howl" alone would collide with another app
 static constexpr wchar_t kExe[] = L"HowlBrowser.exe";
+static constexpr wchar_t kFresh[] = L"HowlBrowser.new", kOld[] = L"HowlBrowser.old";  // during an update
 static constexpr wchar_t kUninstallKey[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\HowlBrowser";
 static constexpr wchar_t kProgId[] = L"Software\\Classes\\HowlBrowser.Document";
 static constexpr wchar_t kClient[] = L"Software\\Clients\\StartMenuInternet\\HowlBrowser";
@@ -34,6 +35,11 @@ static fs::path KnownFolder(REFKNOWNFOLDERID id) {
   if (SUCCEEDED(SHGetKnownFolderPath(id, 0, nullptr, &path))) out = path;
   CoTaskMemFree(path);
   return out;
+}
+static fs::path Self() {
+  wchar_t self[MAX_PATH * 4];
+  GetModuleFileNameW(nullptr, self, ARRAYSIZE(self));
+  return self;
 }
 static fs::path StartMenuLink() { return KnownFolder(FOLDERID_Programs) / (std::wstring(kName) + L".lnk"); }
 static fs::path DesktopLink() { return KnownFolder(FOLDERID_Desktop) / (std::wstring(kName) + L".lnk"); }
@@ -114,33 +120,66 @@ void ChooseDefaultBrowser(HWND owner) {
                             nullptr, icon, &size) == ERROR_SUCCESS;
   std::wstring program = icon;
   if (!known || !fs::exists(program.substr(0, program.rfind(L',')), ec)) {
-    wchar_t self[MAX_PATH * 4];
-    GetModuleFileNameW(nullptr, self, ARRAYSIZE(self));
-    RegisterBrowser(self);
+    RegisterBrowser(Self());
     SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
   }
   ShellExecuteW(owner, L"open", L"ms-settings:defaultapps?registeredAppUser=HowlBrowser", nullptr, nullptr, SW_SHOWNORMAL);
 }
 
-std::wstring Install(std::string_view program, const fs::path& folder, bool desktop_shortcut) {
+static std::wstring PutProgram(std::string_view program, const fs::path& exe) {
   std::error_code ec;
-  fs::create_directories(folder, ec);
-  fs::path exe = folder / kExe, fresh = folder / L"HowlBrowser.new", old = folder / L"HowlBrowser.old";
+  fs::path folder = exe.parent_path(), fresh = folder / kFresh, old = folder / kOld;
   {
     std::ofstream out(fresh, std::ios::binary | std::ios::trunc);
     out.write(program.data(), (std::streamsize)program.size());
     out.flush();
-    if (!out) return L"Could not write to " + folder.wstring();
+    if (!out) {
+      out.close();
+      fs::remove(fresh, ec);
+      return L"Could not write to " + folder.wstring();
+    }
   }
   // A running program can be renamed but not replaced; the old copy goes with the next update.
   fs::remove(old, ec);
-  if (fs::exists(exe, ec) && !MoveFileExW(exe.c_str(), old.c_str(), MOVEFILE_REPLACE_EXISTING))
+  if (fs::exists(exe, ec) && !MoveFileExW(exe.c_str(), old.c_str(), MOVEFILE_REPLACE_EXISTING)) {
+    fs::remove(fresh, ec);
     return L"The installed version could not be replaced. Close Howl and try again.";
+  }
   if (!MoveFileExW(fresh.c_str(), exe.c_str(), 0)) {
     MoveFileExW(old.c_str(), exe.c_str(), 0);
     return L"Could not write to " + folder.wstring();
   }
   fs::remove(old, ec);
+  return {};
+}
+
+std::wstring ReplaceSelf(std::string_view program, std::string_view version) {
+  fs::path exe = Self();
+  std::wstring error = PutProgram(program, exe);
+  if (!error.empty()) return error;
+  // Windows lists the version of an installed copy. One that only lies in a folder is not listed.
+  wchar_t installed[MAX_PATH * 4] = L"";
+  DWORD size = sizeof installed;
+  std::error_code ec;
+  if (RegGetValueW(HKEY_CURRENT_USER, kUninstallKey, L"InstallLocation", RRF_RT_REG_SZ, nullptr, installed, &size) == ERROR_SUCCESS &&
+      fs::equivalent(installed, exe.parent_path(), ec)) {
+    SetText(kUninstallKey, L"DisplayVersion", Widen(version));
+    SetNumber(kUninstallKey, L"EstimatedSize", (DWORD)(program.size() / 1024));
+  }
+  return {};
+}
+
+void RemoveReplaced() {
+  std::error_code ec;
+  fs::remove(Self().parent_path() / kOld, ec);
+}
+
+std::wstring Install(std::string_view program, const fs::path& folder, bool desktop_shortcut) {
+  std::error_code ec;
+  fs::create_directories(folder, ec);
+  fs::path exe = folder / kExe;
+  std::wstring error = PutProgram(program, exe);
+  if (!error.empty()) return error;
 
   std::wstring path = exe.wstring(), quoted = L"\"" + path + L"\"";
   SetText(kUninstallKey, L"DisplayName", kName);
@@ -196,9 +235,7 @@ int RunUninstaller(const std::wstring& command_line) {
     return 2;
   }
 
-  wchar_t self[MAX_PATH * 4];
-  GetModuleFileNameW(nullptr, self, ARRAYSIZE(self));
-  fs::path exe = self, folder = exe.parent_path();
+  fs::path exe = Self(), folder = exe.parent_path();
   std::error_code ec;
   fs::remove(StartMenuLink(), ec);
   fs::remove(DesktopLink(), ec);
@@ -215,7 +252,7 @@ int RunUninstaller(const std::wstring& command_line) {
   // Only files the installer created are touched.
   fs::path moved = fs::temp_directory_path(ec) / (L"HowlBrowser-" + std::to_wstring(GetCurrentProcessId()) + L".tmp");
   bool gone = MoveFileExW(exe.c_str(), moved.c_str(), MOVEFILE_REPLACE_EXISTING) != 0;
-  fs::remove(folder / L"HowlBrowser.old", ec);
+  fs::remove(folder / kOld, ec);
   RemoveDirectoryW(folder.c_str());
   if (gone) {
     std::wstring command = L"cmd.exe /d /c ping -n 4 127.0.0.1 >nul & del \"" + moved.wstring() + L"\"";

@@ -13,6 +13,7 @@
 #include "core/settings.h"
 #include "core/storage.h"
 #include "core/text.h"
+#include "core/update.h"
 
 using namespace howl;
 
@@ -399,4 +400,48 @@ TEST_CASE("settings: round trip, bad values, damaged file") {
   std::ofstream(file) << "{ broken";
   CHECK(Settings::Load(file).search_engine == "duckduckgo");
   CHECK(fs::exists(dir.path / L"settings.json.bad"));
+}
+
+TEST_CASE("updates: which version is newer") {
+  CHECK(IsNewer("1.0.1", "1.0.0"));
+  CHECK(IsNewer("1.10.0", "1.9.9"));
+  CHECK(IsNewer("2.0.0", "1.99.99"));
+  CHECK_FALSE(IsNewer("1.0.0", "1.0.0"));
+  CHECK_FALSE(IsNewer("1.0.0", "1.0.1"));
+  for (const char* bad : {"", "2", "2.0", "2.0.0.0", "2.0.x", "2..0", " 2.0.0", "-2.0.0", "2.0.0-beta", "999999.0.0"}) CHECK_FALSE(IsNewer(bad, "1.0.0"));
+}
+
+TEST_CASE("updates: GitHub's answer") {
+  std::string hash(64, 'a');
+  auto answer = [&](std::string tag, std::string name, std::string digest, std::string size) {
+    return R"({"tag_name":")" + tag + R"(","assets":[{"name":"HowlBrowserSetup.exe","digest":"sha256:)" + std::string(64, 'b') +
+           R"(","size":9},{"name":")" + name + R"(","digest":)" + digest + R"(,"size":)" + size + "}]}";
+  };
+  std::string good = "\"sha256:" + hash + "\"";
+  auto release = ParseRelease(answer("v1.2.3", "HowlBrowser.exe", good, "5"));
+  REQUIRE(release);
+  CHECK(release->version == "1.2.3");
+  CHECK(release->sha256 == hash);
+  CHECK(release->size == 5);
+  CHECK_FALSE(ParseRelease(answer("1.2.3", "HowlBrowser.exe", good, "5")));
+  CHECK_FALSE(ParseRelease(answer("v1.2.3/../../x", "HowlBrowser.exe", good, "5")));
+  CHECK_FALSE(ParseRelease(answer("v1.2.3", "Other.exe", good, "5")));
+  CHECK_FALSE(ParseRelease(answer("v1.2.3", "HowlBrowser.exe", "null", "5")));  // no checksum, no update
+  CHECK_FALSE(ParseRelease(answer("v1.2.3", "HowlBrowser.exe", "\"sha256:abc\"", "5")));
+  CHECK_FALSE(ParseRelease(answer("v1.2.3", "HowlBrowser.exe", "\"md5:" + hash + "\"", "5")));
+  CHECK_FALSE(ParseRelease(answer("v1.2.3", "HowlBrowser.exe", good, "\"5\"")));
+  for (const char* bad : {"", "[]", "null", "<html>", R"({"message":"rate limit"})", R"({"tag_name":5,"assets":[]})", R"({"tag_name":"v1.0.0","assets":[5]})"})
+    CHECK_FALSE(ParseRelease(bad));
+}
+
+TEST_CASE("updates: only the described program is accepted") {
+  // sha256("MZabc")
+  Release release{"1.2.3", "", 5};
+  std::string program = "MZabc";
+  CHECK_FALSE(Matches(program, release));
+  release.sha256 = "b3c33302a88a0806b0ab0ba3be9dc102e6026a7bb82e11d1811c873d8aa64219";
+  CHECK(Matches(program, release));
+  CHECK_FALSE(Matches("MZabd", release));
+  CHECK_FALSE(Matches("MZabcd", release));
+  CHECK_FALSE(Matches("", release));
 }

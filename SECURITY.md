@@ -105,6 +105,10 @@ The origin is checked again right before sending. The call goes to the DevTools 
 - **The weak password check** is a rough filter, not an estimate of strength.
 - **Screenshots:** Windows does not stop a camera, and capture exclusion is a request that privileged software can ignore.
 
+## Updates of Howl
+
+Once a day, unless that is turned off, Howl asks GitHub for the newest release. It downloads and installs one only after a click. The download must come over HTTPS from this repository and match the size and SHA-256 that GitHub states for it, or nothing is changed. That protects against damaged or swapped downloads. It does not protect against somebody who takes over the GitHub account: the releases are not signed with a key of their own.
+
 ## Tests
 
 `build.cmd` runs the unit tests: wrong password, flipped bytes in every field, swapped, removed and replayed records, records from another vault, truncated and foreign files, weakened and absurd KDF settings, a write cut off halfway, a failed batch, migrations, origin matching, generator, import and export, and a search of a full memory dump for keys and passwords.

@@ -308,6 +308,14 @@ bool BrowserWindow::RequestAsync(const std::string& method, const json& p, std::
     app().UpdateFilters([reply](bool ok) { reply({{"ok", ok}, {"filters", app().FilterInfo()}}); });
     return true;
   }
+  if (method == "checkUpdate") {
+    app().CheckForUpdate([reply](bool ok) { reply(ok); });
+    return true;
+  }
+  if (method == "installUpdate") {
+    app().InstallUpdate([reply](std::string error) { reply(error); });
+    return true;
+  }
   if (method == "chooseFolder") {
     app().Post([hwnd = hwnd_, reply] {
       ComPtr<IFileOpenDialog> dialog;
