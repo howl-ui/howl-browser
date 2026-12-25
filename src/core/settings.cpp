@@ -45,6 +45,7 @@ json Settings::ToJson() const {
           {"customSearchUrl", custom_search_url},
           {"startup", startup},
           {"bookmarksBar", bookmarks_bar},
+          {"snow", snow},
           {"downloadFolder", download_folder},
           {"askDownload", ask_download},
           {"blocking", blocking},
@@ -88,6 +89,7 @@ void Settings::Merge(const json& j) {
   text("location", location, policy);
   text("notifications", notifications, policy);
   flag("bookmarksBar", bookmarks_bar);
+  flag("snow", snow);
   flag("askDownload", ask_download);
   flag("blocking", blocking);
   flag("updateFilters", update_filters);

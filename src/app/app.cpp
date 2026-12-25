@@ -23,6 +23,8 @@ static constexpr UINT kRunPosted = WM_APP + 1;
 static constexpr int64_t kFilterAge = 4 * 86400000ll;  // EasyList asks for a check every four days
 static constexpr int64_t kUpdateAge = 86400000ll;
 static constexpr wchar_t kImportFolder[] = L"import";
+static constexpr wchar_t kHomePicture[] = L"home-picture";
+static constexpr uintmax_t kMaxPicture = 10 << 20;
 
 void Log(const std::string& text) { OutputDebugStringW(Widen("[HowlBrowser] " + text + "\n").c_str()); }
 
@@ -474,6 +476,53 @@ void App::SaveSession() {
 void App::Broadcast(const json& message, bool include_private) {
   for (auto& w : windows_)
     if (include_private || !w->is_private()) w->Broadcast(message);
+}
+
+// "" unless it is a kind of picture the engine can show. An SVG is a document, so it is not one.
+static std::string PictureType(std::string_view d) {
+  if (d.starts_with("\x89PNG\r\n\x1a\n")) return "image/png";
+  if (d.starts_with("\xFF\xD8\xFF")) return "image/jpeg";
+  if (d.starts_with("GIF87a") || d.starts_with("GIF89a")) return "image/gif";
+  if (d.starts_with("RIFF") && d.size() > 12 && d.substr(8, 4) == "WEBP") return "image/webp";
+  return {};
+}
+const std::string& App::HomePicture() {
+  if (!home_picture_) {
+    std::string file, type;
+    std::error_code e;
+    if (uintmax_t size = fs::file_size(data_ / kHomePicture, e); !e && size <= kMaxPicture && ReadFile(data_ / kHomePicture, file))
+      type = PictureType(file);
+    home_picture_ = type.empty() ? std::string() : "data:" + type + ";base64," + Base64(file.data(), file.size());
+  }
+  return *home_picture_;
+}
+std::string App::ChooseHomePicture(HWND owner) {
+  std::wstring path = AskFile(owner, false, L"Choose a picture for the start page", L"", {{L"Pictures", L"*.png;*.jpg;*.jpeg;*.webp;*.gif"}});
+  if (path.empty()) return {};
+  std::string file;
+  std::error_code e;
+  uintmax_t size = fs::file_size(path, e);
+  if (!e && size > kMaxPicture) return "That picture is too large. The limit is 10 MB.";
+  if (e || !ReadFile(path, file)) return "That file could not be opened.";
+  if (PictureType(file).empty()) return "That is not a PNG, JPEG, WebP or GIF picture.";
+  // Written next to the old one first, so a full disk does not cost it.
+  fs::path temp = data_ / (std::wstring(kHomePicture) + L".tmp");
+  {
+    std::ofstream out(temp, std::ios::binary | std::ios::trunc);
+    out << file;
+    out.flush();
+    if (!out) return "The picture could not be saved.";
+  }
+  if (!MoveFileExW(temp.c_str(), (data_ / kHomePicture).c_str(), MOVEFILE_REPLACE_EXISTING)) return "The picture could not be saved.";
+  home_picture_.reset();
+  Broadcast({{"type", "homePicture"}, {"url", HomePicture()}});
+  return {};
+}
+void App::RemoveHomePicture() {
+  std::error_code e;
+  fs::remove(data_ / kHomePicture, e);
+  home_picture_.reset();
+  Broadcast({{"type", "homePicture"}, {"url", HomePicture()}});
 }
 
 void App::ImportBookmarks(HWND owner, const std::string& id, std::function<void(json)> done) {

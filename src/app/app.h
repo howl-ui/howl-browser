@@ -58,6 +58,11 @@ class App {
   std::string IconUrl(const std::string& key) const;
   std::string SiteIcon(const std::string& host);  // from the profile, as a data URL
 
+  // The user's picture for the start page, as a data URL, or "".
+  const std::string& HomePicture();
+  std::string ChooseHomePicture(HWND owner);  // what was wrong with the file, or ""
+  void RemoveHomePicture();
+
   bool BlockingEnabledFor(const std::string& host, BrowserWindow* window);
   void SetBlockingFor(const std::string& host, bool enabled, BrowserWindow* window);
 
@@ -100,6 +105,7 @@ class App {
   std::string update_version_;
   bool update_checking_ = false;
   bool importing_ = false;
+  std::optional<std::string> home_picture_;  // read when first asked for
   std::vector<std::unique_ptr<BrowserWindow>> windows_;
   std::vector<BrowserWindow*> activation_order_;  // most recent last
   std::map<UINT_PTR, std::function<void()>> timers_;

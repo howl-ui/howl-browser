@@ -293,6 +293,10 @@ json BrowserWindow::Request(const std::string& method, const json& p) {
     app().downloads().ClearFinished(private_);
     return true;
   }
+  if (method == "removeHomePicture") {
+    app().RemoveHomePicture();
+    return true;
+  }
   if (method == "openDownloadFolder") {
     ShellExecuteW(hwnd_, L"open", app().download_folder().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
     return true;
@@ -324,6 +328,10 @@ bool BrowserWindow::RequestAsync(const std::string& method, const json& p, std::
   }
   if (method == "installUpdate") {
     app().InstallUpdate([reply](std::string error) { reply(error); });
+    return true;
+  }
+  if (method == "chooseHomePicture") {
+    app().Post([hwnd = hwnd_, reply] { reply(app().ChooseHomePicture(hwnd)); });
     return true;
   }
   if (method == "chooseFolder") {

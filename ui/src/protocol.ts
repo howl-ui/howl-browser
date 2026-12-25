@@ -66,6 +66,7 @@ export interface Settings {
   customSearchUrl: string;
   startup: 'restore' | 'newtab';
   bookmarksBar: boolean;
+  snow: boolean;
   downloadFolder: string;
   askDownload: boolean;
   blocking: boolean;
@@ -223,6 +224,8 @@ export interface Requests {
   updateFilters: [Record<string, never>, { ok: boolean; filters: FilterInfo }];
   checkUpdate: [Record<string, never>, boolean]; // whether GitHub answered; an `update` message has the news
   installUpdate: [Record<string, never>, string]; // what went wrong, or ''
+  chooseHomePicture: [Record<string, never>, string]; // what was wrong with the file, or ''
+  removeHomePicture: [Record<string, never>, boolean];
   chooseFolder: [Record<string, never>, string | null];
   siteInfo: [Record<string, never>, SiteInfo | null];
   vaultState: [Record<string, never>, VaultState];
@@ -308,6 +311,8 @@ export type Incoming =
   | { type: 'icon'; key: string; url: string }
   | { type: 'settings'; settings: Settings }
   | { type: 'bookmarks'; items: Bookmark[] }
+  | { type: 'homePicture'; url: string } // a data URL, or ''
+  | { type: 'inUse'; on: boolean } // whether this is the window the user works in
   | ({ type: 'vault' } & VaultState)
   | ({ type: 'update' } & UpdateInfo)
   | { type: 'downloads'; items: Download[]; summary: DownloadSummary }

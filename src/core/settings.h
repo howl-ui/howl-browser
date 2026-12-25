@@ -18,6 +18,7 @@ struct Settings {
   std::string custom_search_url;  // used when search_engine is "custom"
   std::string startup = "restore";  // "restore" or "newtab"
   bool bookmarks_bar = false;
+  bool snow = false;  // on the start page
   std::string download_folder;  // empty: the user's Downloads folder
   bool ask_download = false;
   bool blocking = true;

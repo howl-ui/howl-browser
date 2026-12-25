@@ -9,6 +9,7 @@
 - **Your search engine, one click away**: DuckDuckGo to begin with, or Brave, Startpage, Google, Bing, Ecosia, Kagi, or an address of your own.
 - **A password vault** on your own computer, encrypted with a master password only you know. It fills a login only when you ask it to.
 - **Bring your bookmarks along** from Chrome, Edge, Brave, Firefox, Opera, Vivaldi and others, or from a bookmarks file.
+- **A start page of your own**: put a picture you like in the corner, and let it snow.
 - **Private windows** keep history, cookies and site data in memory only.
 - **Small**: one 7 MB program. It runs on the Edge WebView2 engine that Windows 11 already has, so sites work as they do in Edge.
 

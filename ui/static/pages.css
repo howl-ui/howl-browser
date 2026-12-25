@@ -7,6 +7,17 @@
   min-height: 100%;
   padding: max(12px, calc((100cqh - var(--logo) - 92px) * 0.38)) 24px 24px;
 }
+.newtab { position: relative; z-index: 0; }
+.newtab .snow, .newtab .drift { position: absolute; left: 0; bottom: 0; z-index: -1; width: 100%; pointer-events: none; }
+.newtab .snow { height: 100%; }
+.newtab.snowy { padding-bottom: 110px; } /* sites stay above the lying snow */
+.newtab.snowy .search { background: var(--ink); border-radius: 16px; } /* no flakes behind the words */
+.newtab.snowy .picture { bottom: 22px; } /* up to the ankles in it */
+/* The user's own picture stands in the corner, and keeps clear of the search box. */
+.newtab .picture { position: absolute; right: 56px; bottom: 0; z-index: -1; height: min(340px, 47cqh); max-width: calc(50cqw - 370px); object-fit: contain; object-position: right bottom; pointer-events: none; }
+@container (max-width: 919px) {
+  .newtab .picture { display: none; }
+}
 .newtab .logo { width: var(--logo); height: var(--logo); }
 @container (max-height: 419px) {
   .newtab { --logo: 96px; }
@@ -71,6 +82,7 @@ input[type='checkbox'] { width: 16px; height: 16px; flex: none; accent-color: va
 .setting .text { flex: 1; min-width: 0; max-width: 68ch; }
 .setting > :last-child { margin-left: auto; }
 .setting .wide { width: 320px; }
+.setting .pair { display: flex; gap: 8px; }
 .exceptions .row { padding: 0; }
 .exceptions .row .ellipsis { flex: 1; }
 .clear { display: grid; gap: 4px; justify-items: start; }

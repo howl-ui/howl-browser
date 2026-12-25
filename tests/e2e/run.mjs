@@ -340,6 +340,48 @@ test('bookmarks come over from other browsers', async b => {
   }
 });
 
+test('start page: a picture of one\'s own, and snow', async b => {
+  const picture = () => b.ui.eval(`(e => e && { hidden: e.hidden || getComputedStyle(e).display === 'none', width: e.naturalWidth, height: e.offsetHeight })(document.querySelector('.newtab .picture'))`);
+  const press = label => b.ui.eval(`[...document.querySelectorAll('#start-page button')].find(e => e.innerText === '${label}').click()`, true);
+  const words = () => b.ui.eval(`document.querySelector('#start-page').innerText`);
+  const choose = async path => { await press('Choose'); await pickFile(b, path); };
+  assert.equal((await picture()).hidden, true);
+  assert.equal(await b.ui.eval(`document.querySelector('.newtab .snow').hidden`), true);
+
+  await b.command('settings');
+  await until('the section is there', () => b.ui.eval(`!!document.querySelector('#start-page')`));
+  const bad = join(b.profile, 'bad.png');
+  writeFileSync(bad, '<svg xmlns="http://www.w3.org/2000/svg"/>');
+  await choose(bad);
+  await until('it says no', async () => /not a PNG/.test(await words()));
+  await choose(join(root, 'resources/art/howl.png'));
+  await until('it can be removed', async () => /Remove/.test(await words()) && !/not a PNG/.test(await words()));
+  await b.request('setSettings', { snow: true });
+
+  // Both are still there after a restart.
+  await b.command('new-tab');
+  await until('the picture shows', async () => { const p = await picture(); return p && !p.hidden && p.width > 0 && p.height > 100; });
+  await b.quit();
+  await b.start();
+  await b.command('new-tab');
+  await until('the picture is back', async () => { const p = await picture(); return p && !p.hidden && p.width > 0; });
+
+  const look = () => b.ui.eval(`document.querySelector('.newtab .snow').toDataURL()`);
+  const moves = async () => { const before = await look(); await sleep(400); return before !== await look(); };
+  // The window itself would report whatever the person at this computer is doing.
+  const inUse = on => b.ui.eval(`import('/ui.js').then(m => { Object.defineProperty(m.model, 'inUse', { get: () => ${on}, set() {}, configurable: true }); m.render(); })`);
+  await inUse(true);
+  assert.equal(await moves(), true);
+  await inUse(false);
+  await sleep(100);
+  assert.equal(await moves(), false);
+  await b.request('setSettings', { snow: false });
+  await until('the snow is gone', () => b.ui.eval(`document.querySelector('.newtab .snow').hidden`));
+  await b.request('removeHomePicture');
+  await until('the picture is gone', async () => (await picture()).hidden);
+  assert.ok(!existsSync(join(b.profile, 'home-picture')));
+});
+
 test('bookmarks and find in page', async b => {
   await b.go(`${A}/plain`);
   const id = await b.request('addBookmark', { parent: 1, folder: false, title: 'Mine', url: `${A}/plain` });
@@ -601,7 +643,7 @@ leakTests(test, { A });
 vaultTests(test, { A, B, server });
 
 let failed = 0;
-const ALONE = ['30 tabs', 'bookmarks come'];
+const ALONE = ['30 tabs', 'bookmarks come', 'start page'];
 const [, part, parts] = /^(\d+)\/(\d+)$/.exec(filter) ?? [];
 for (const [index, { name, run }] of tests.entries()) {
   if (parts ? index % parts !== part - 1 || ALONE.some(start => name.startsWith(start)) : !name.includes(filter)) continue;

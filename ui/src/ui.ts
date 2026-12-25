@@ -22,6 +22,8 @@ export const model = {
   update: { state: 'none', version: '' } as UpdateInfo,
   vaultVersion: 0, // grows with every change, so that the manager knows when to ask again
   icons: new Map<string, string>(),
+  homePicture: '',
+  inUse: true,
 };
 
 export function activeTab() {
@@ -95,6 +97,14 @@ on('settings', message => {
 });
 on('bookmarks', message => {
   model.bookmarks = message.items;
+  render();
+});
+on('homePicture', message => {
+  model.homePicture = message.url;
+  render();
+});
+on('inUse', message => {
+  model.inUse = message.on;
   render();
 });
 on('downloads', message => {

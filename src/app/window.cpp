@@ -261,6 +261,7 @@ LRESULT BrowserWindow::Handle(UINT message, WPARAM wparam, LPARAM lparam) {
     case WM_ACTIVATE:
       if (LOWORD(wparam) != WA_INACTIVE) app().WindowActivated(this);
       else if (ui_) CloseOverlay();
+      if (ui_ && ui_->ready()) ui_->Post({{"type", "inUse"}, {"on", LOWORD(wparam) != WA_INACTIVE && !HIWORD(wparam)}});
       break;
     case WM_SETFOCUS:
       RestoreFocus();
@@ -760,6 +761,8 @@ void BrowserWindow::SendEverything(UiView& to) {
   to.Post(app().UpdateInfo());
   to.Post({{"type", "downloads"}, {"items", app().downloads().List(private_)}, {"summary", app().downloads().Summary(private_)}});
   if (&to == ui_.get()) {
+    to.Post({{"type", "homePicture"}, {"url", app().HomePicture()}});
+    to.Post({{"type", "inUse"}, {"on", GetForegroundWindow() == hwnd_}});
     sent_icons_.clear();
     sent_tabs_.clear();
     SendState();

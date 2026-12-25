@@ -7,6 +7,7 @@ import { pointOf, showEngineMenu } from './menus.js';
 import type { Page } from './pages.js';
 import type { Settings } from './protocol.js';
 import { sketchOutline } from './sketch.js';
+import { snowfall } from './snow.js';
 import { model } from './ui.js';
 
 type Site = Settings['pinnedSites'][number];
@@ -76,7 +77,9 @@ export function newTabPage(): Page {
   const grid = h('div', { class: 'sites' });
   const note = h('p', { class: 'muted note', hidden: true },
     'This is a private window. History, cookies and site data are kept in memory and are gone once the last private window closes. Files you download and bookmarks you save stay.');
-  const element = h('div', { class: 'newtab' }, logo('howl'), form, note, grid);
+  const snow = snowfall();
+  const corner = h('img', { class: 'picture', alt: '', draggable: false, hidden: true, onerror: () => { corner.hidden = true; } });
+  const element = h('div', { class: 'newtab' }, snow.behind, corner, ...snow.before, logo('howl'), form, note, grid);
 
   // The page stays as empty as it looks: the first site is pinned from here, or from the menu of a page.
   element.addEventListener('contextmenu', async event => {
@@ -103,6 +106,12 @@ export function newTabPage(): Page {
     const settings = model.settings!;
     const sites = settings.pinnedSites;
     note.hidden = !model.state?.private;
+    element.classList.toggle('snowy', settings.snow);
+    snow.show(settings.snow, model.inUse);
+    if (corner.getAttribute('src') !== model.homePicture) {
+      corner.src = model.homePicture;
+      corner.hidden = !model.homePicture;
+    }
     focusShown?.();
     const { id, name, logo: picture, glyph } = currentEngine(settings);
     if (drawnEngine !== id + name) {
@@ -149,5 +158,5 @@ export function newTabPage(): Page {
         icon('add'), h('span', { class: 'ellipsis' }, 'Pin a site')),
     );
   };
-  return { element, update, leave: () => { focusShown = null; } };
+  return { element, update, leave: () => { focusShown = null; snow.stop(); } };
 }

@@ -87,6 +87,23 @@ export function settingsPage(): Page {
     if (document.activeElement !== custom) custom.value = model.settings!.customSearchUrl;
   });
 
+  // ---- Start page
+  const pictureText = h('span');
+  const removePicture = button('Remove', () => {
+    pictureProblem = '';
+    void request('removeHomePicture', {});
+  });
+  const pictureButtons = h('div', { class: 'pair', aria: { role: 'group' } }, removePicture, button('Choose', async () => {
+    pictureProblem = await request('chooseHomePicture', {});
+    drawPicture();
+  }));
+  let pictureProblem = '';
+  const drawPicture = () => {
+    removePicture.hidden = !model.homePicture;
+    pictureText.textContent = pictureProblem || 'Stands in the corner. One with a transparent background looks best. It stays on this computer.';
+  };
+  updates.push(drawPicture);
+
   // ---- Downloads
   const folder = h('span', { class: 'muted ellipsis' });
   const folderRow = setting('Save files to', folder, button('Change', async () => {
@@ -188,6 +205,9 @@ export function settingsPage(): Page {
         { value: '5', label: 'After 5 minutes' }, { value: '15', label: 'After 15 minutes' }, { value: '30', label: 'After 30 minutes' },
         { value: '60', label: 'After 1 hour' }, { value: '240', label: 'After 4 hours' }, { value: '0', label: 'Never' },
       ], 'Sleeping tabs use less memory and no processor time. Tabs that play audio stay awake.', Number)),
+    section('Start page',
+      setting('Picture', pictureText, pictureButtons),
+      toggle('snow', 'Let it snow', 'It rests while you use another program.')),
     section('Privacy',
       toggle('blocking', 'Block ads and trackers', 'The shield next to the address bar turns this off for single sites.'),
       toggle('updateFilters', 'Keep the block lists up to date', 'Downloads the lists from easylist.to every four days.'),
