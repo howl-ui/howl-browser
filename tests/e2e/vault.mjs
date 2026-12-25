@@ -414,7 +414,7 @@ export function fillTests(test, { A, B, server }) {
   });
 }
 
-const pickFile = (b, path) => until('the file dialog takes the path', async () => { await sleep(400); return native({ do: 'file', pid: b.process.pid, path }); });
+export const pickFile = (b, path) => until('the file dialog takes the path', async () => { await sleep(400); return native({ do: 'file', pid: b.process.pid, path }); });
 
 export function fileTests(test) {
   test('import: preview, duplicates, conflicts, and a reminder', async b => {

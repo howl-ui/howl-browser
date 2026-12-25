@@ -7,6 +7,8 @@
 #include <algorithm>
 #include <fstream>
 
+#include "app/bookmark_import.h"
+#include "app/file_dialog.h"
 #include "app/net.h"
 #include "app/resources.h"
 #include "core/update.h"
@@ -20,6 +22,7 @@ static constexpr wchar_t kMessageClass[] = L"HowlBrowserMessages";
 static constexpr UINT kRunPosted = WM_APP + 1;
 static constexpr int64_t kFilterAge = 4 * 86400000ll;  // EasyList asks for a check every four days
 static constexpr int64_t kUpdateAge = 86400000ll;
+static constexpr wchar_t kImportFolder[] = L"import";
 
 void Log(const std::string& text) { OutputDebugStringW(Widen("[HowlBrowser] " + text + "\n").c_str()); }
 
@@ -367,6 +370,10 @@ void App::Tick() {
     if (NowMs() - (checked.empty() ? 0 : std::stoll(checked)) > kFilterAge) UpdateFilters(nullptr);
   }
   if (!restart_) RemoveReplaced();
+  if (!importing_) {  // what an import that was cut short left behind
+    std::error_code e;
+    fs::remove_all(data_ / kImportFolder, e);
+  }
   if (settings_.check_updates && update_state_ == "none") {
     std::string checked = storage_->Meta("updateChecked");
     if (NowMs() - (checked.empty() ? 0 : std::stoll(checked)) > kUpdateAge) CheckForUpdate(nullptr);
@@ -469,6 +476,56 @@ void App::Broadcast(const json& message, bool include_private) {
     if (include_private || !w->is_private()) w->Broadcast(message);
 }
 
+void App::ImportBookmarks(HWND owner, const std::string& id, std::function<void(json)> done) {
+  auto finish = [done](const Storage::Imported& count, int unusable, const std::string& error) {
+    done({{"added", count.added}, {"known", count.known}, {"unusable", unusable}, {"error", error}});
+  };
+  if (importing_) return finish({}, 0, "Another import is still running.");
+  std::function<ImportedBookmarks()> read;
+  if (id.empty()) {
+    std::wstring file = AskFile(owner, false, L"Import bookmarks", L"", {{L"Bookmarks files", L"*.html;*.htm"}, {L"All files", L"*.*"}});
+    if (file.empty()) return done(nullptr);
+    if (importing_) return finish({}, 0, "Another import is still running.");  // the dialog lets other windows go on
+    read = [file] { return ReadBookmarkHtml(file); };
+  } else {
+    // The interface names a browser, never a path to read.
+    auto sources = FindBookmarkSources();
+    auto it = std::find_if(sources.begin(), sources.end(), [&](auto& s) { return s.id == id; });
+    if (it == sources.end()) return finish({}, 0, "The bookmarks are no longer there.");
+    read = [source = *it, scratch = data_ / kImportFolder] {
+      std::error_code e;
+      fs::remove_all(scratch, e);
+      try {
+        return ReadBookmarkSource(source, scratch);
+      } catch (const DatabaseError&) {
+        throw std::runtime_error("The bookmarks could not be read. Close " + source.name + " and try again.");
+      }
+    };
+  }
+  importing_ = true;
+  std::thread([this, read = std::move(read), finish] {
+    ImportedBookmarks found;
+    std::string error;
+    try {
+      found = read();
+    } catch (const std::exception& e) {
+      error = e.what();
+    }
+    Post([this, found = std::move(found), error, finish] {
+      importing_ = false;
+      Storage::Imported count;
+      std::string problem = error;
+      try {
+        if (problem.empty()) count = storage_->ImportBookmarks(found);
+      } catch (const std::exception& e) {
+        Log(e.what());
+        problem = "The bookmarks could not be saved, so nothing was changed.";
+      }
+      if (count.added) BookmarksChanged();
+      finish(count, found.unusable, problem);
+    });
+  }).detach();
+}
 void App::BookmarksChanged() {
   for (auto& w : windows_) w->BookmarksChanged();
 }

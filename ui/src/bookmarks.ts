@@ -2,6 +2,7 @@ import { siteIcons } from './bookmarksbar.js';
 import { openOverlay, request, send } from './bridge.js';
 import { h, hostOf } from './dom.js';
 import { icon, iconButton, siteIcon } from './icons.js';
+import { importButton } from './import.js';
 import { editBookmark, newFolder, showBookmarkMenu } from './menus.js';
 import type { Page } from './pages.js';
 import { BOOKMARKS_BAR, OTHER_BOOKMARKS, type Bookmark } from './protocol.js';
@@ -16,7 +17,8 @@ export function bookmarksPage(): Page {
   const element = h('div', { class: 'content bookmarks' },
     h('header', {}, h('h1', {}, 'Bookmarks'), search,
       h('button', { type: 'button', class: 'button', onclick: () => void addBookmark() }, 'Add bookmark'),
-      h('button', { type: 'button', class: 'button', onclick: () => void newFolder(folder) }, 'New folder')),
+      h('button', { type: 'button', class: 'button', onclick: () => void newFolder(folder) }, 'New folder'),
+      importButton()),
     h('div', { class: 'columns' }, tree, list));
 
   const children = (parent: number) => model.bookmarks.filter(b => b.parent === parent);

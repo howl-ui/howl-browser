@@ -2,6 +2,7 @@ import { openOverlay, request, send } from './bridge.js';
 import { type Child, h, logo } from './dom.js';
 import { iconButton } from './icons.js';
 import { RANGES } from './history.js';
+import { importButton } from './import.js';
 import type { Page } from './pages.js';
 import type { FilterInfo, Settings } from './protocol.js';
 import { model } from './ui.js';
@@ -181,6 +182,7 @@ export function settingsPage(): Page {
         'After a crash the session always comes back.'),
       setting('Default browser', 'Windows asks you to confirm this in its own settings.', button('Open Windows settings', () => void request('defaultBrowser', {}))),
       toggle('bookmarksBar', 'Show the bookmarks bar'),
+      setting('Bookmarks from another browser', 'Copies them into Howl. The other browser keeps its own.', importButton()),
       setting('Search engine', null, engine), customRow,
       choice('suspendMinutes', 'Put background tabs to sleep', [
         { value: '5', label: 'After 5 minutes' }, { value: '15', label: 'After 15 minutes' }, { value: '30', label: 'After 30 minutes' },

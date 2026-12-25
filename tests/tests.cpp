@@ -7,6 +7,7 @@
 #include <fstream>
 
 #include "core/address.h"
+#include "core/bookmark_file.h"
 #include "core/filter.h"
 #include "core/secret.h"
 #include "core/session.h"
@@ -355,6 +356,136 @@ TEST_CASE("storage: bookmarks") {
   CHECK_FALSE(st.FindBookmark("https://b2.test/"));
   st.DeleteBookmark(kBookmarksBar);
   CHECK(st.Bookmarks().size() == 3);
+}
+
+static ImportedBookmark Link(const char* title, const char* url) { return {false, title, url, {}}; }
+
+TEST_CASE("bookmarks of Chrome and its relatives") {
+  auto b = ParseChromiumBookmarks(R"x({"checksum":"x","roots":{
+    "bookmark_bar":{"type":"folder","name":"Bookmarks bar","children":[
+      {"type":"url","name":"A \u00e9\n b","url":"https://a.test/"},
+      {"type":"folder","name":"Work","children":[{"type":"url","name":"B","url":"http://b.test/x?y#z"},
+        {"type":"folder","name":"Empty","children":[]}]},
+      {"type":"folder","name":"Only scripts","children":[{"type":"url","name":"S","url":"javascript:alert(1)"}]},
+      {"type":"url","name":"Settings","url":"chrome://settings/"}, 7, {"type":"url"}]},
+    "other":{"type":"folder","children":[{"type":"url","name":"F","url":"file:///C:/a.html"}]},
+    "synced":{"type":"folder","children":[{"type":"url","name":"M","url":"https://m.test/"}]}},"version":1})x");
+  REQUIRE(b.bar.size() == 2);
+  CHECK(b.bar[0].title == "A \xC3\xA9 b");
+  CHECK(b.bar[1].title == "Work");
+  REQUIRE(b.bar[1].items.size() == 1);
+  CHECK(b.bar[1].items[0].url == "http://b.test/x?y#z");
+  REQUIRE(b.other.size() == 2);
+  CHECK(b.other[1].title == "Mobile bookmarks");
+  CHECK(b.unusable == 3);
+  for (const char* bad : {"", "{}", "[1]", "{\"roots\":3}", "{\"roots\":{"}) CHECK_THROWS(ParseChromiumBookmarks(bad));
+
+  std::string deep = R"({"roots":{"other":)";
+  for (int i = 0; i < 50000; i++) deep += R"({"type":"folder","children":[)";
+  deep += R"({"type":"url","url":"https://a.test/"})";
+  for (int i = 0; i < 50000; i++) deep += "]}";
+  CHECK(ParseChromiumBookmarks(deep + "}}").other.empty());
+}
+
+TEST_CASE("bookmarks from an exported file") {
+  auto b = ParseBookmarkHtml(R"x(<!DOCTYPE NETSCAPE-Bookmark-file-1>
+<!-- <A HREF="https://comment.test/">no</A> -->
+<TITLE>Bookmarks</TITLE><H1>Bookmarks</H1>
+<DL><p>
+  <DT><H3 ADD_DATE="1" PERSONAL_TOOLBAR_FOLDER="true">Bookmarks bar</H3>
+  <DL><p>
+    <DT><A HREF="https://a.test/?x=1&amp;y=2" ICON="data:image/png;base64,a>b">A &lt;b&gt; &#39;q&#39; &#x1F43A; &unknown; &</A>
+    <DT><H3>Folder</H3>
+    <DL><p>
+      <DT><a href='https://b.test/'>B</a>
+      <DD>A description
+    </DL><p>
+    <DT><A HREF="https://c.test/">C</A>
+  </DL><p>
+  <DT><H3>Other</H3>
+  <DL><p><DT><A HREF="javascript:void(0)">S</A><DT><A HREF="https://d.test/">D</A></DL><p>
+  <DT><A HREF="https://e.test/">E</A>
+</DL><p>)x");
+  REQUIRE(b.bar.size() == 3);
+  CHECK(b.bar[0].url == "https://a.test/?x=1&y=2");
+  CHECK(b.bar[0].title == "A <b> 'q' \xF0\x9F\x90\xBA &unknown; &");
+  REQUIRE(b.bar[1].items.size() == 1);
+  CHECK(b.bar[1].items[0].url == "https://b.test/");
+  CHECK(b.bar[2].title == "C");
+  REQUIRE(b.other.size() == 2);
+  CHECK(b.other[0].items.at(0).title == "D");
+  CHECK(b.other[1].title == "E");
+  CHECK(b.unusable == 1);
+
+  CHECK_THROWS(ParseBookmarkHtml("<html><a href=\"https://a.test/\">A web page</a>"));
+  const std::string start = "<!DOCTYPE NETSCAPE-Bookmark-file-1>";
+  for (const char* cut : {"", "<", "<A HREF=\"https://a.test/", "<A HREF>x</A>", "</DL></DL></DL>", "<DL><DT><H3>x", "<!--", "<A HREF=https://a.test/ =>"})
+    CHECK(ParseBookmarkHtml(start + cut).other.empty());
+  CHECK(ParseBookmarkHtml(start + "</DL><A HREF=https://a.test/>\xFF</A>").other.at(0).title == "\xEF\xBF\xBD");
+  std::string deep = start;
+  for (int i = 0; i < 100000; i++) deep += "<DT><H3>x</H3><DL>";
+  CHECK(ParseBookmarkHtml(deep + "<A HREF=https://a.test/>A</A>").other.size() == 1);
+}
+
+TEST_CASE("bookmarks of Firefox") {
+  auto file = fs::temp_directory_path() / ("howl-places-" + std::to_string(GetCurrentProcessId()) + ".sqlite");
+  {
+    Database db(file.string());
+    db.Exec(R"(CREATE TABLE moz_places(id INTEGER PRIMARY KEY, url LONGVARCHAR);
+      CREATE TABLE moz_bookmarks(id INTEGER PRIMARY KEY, type INTEGER, fk INTEGER, parent INTEGER, position INTEGER, title LONGVARCHAR, guid TEXT);
+      INSERT INTO moz_places VALUES(1,'https://a.test/'),(2,'https://b.test/'),(3,'place:sort=8'),(4,'about:config'),(5,'https://phone.test/');
+      INSERT INTO moz_bookmarks VALUES(1,2,NULL,0,0,'','root________'),(2,2,NULL,1,0,'menu','menu________'),(3,2,NULL,1,1,'toolbar','toolbar_____'),
+        (4,2,NULL,1,2,'tags','tags________'),(5,2,NULL,1,3,'unfiled','unfiled_____'),(6,2,NULL,1,4,'mobile','mobile______'),
+        (10,1,2,3,1,'B','aaaaaaaaaaaa'),(11,1,1,3,0,'A','aaaaaaaaaaab'),(12,3,NULL,3,2,NULL,'aaaaaaaaaaac'),(13,1,3,3,3,'Most visited','aaaaaaaaaaad'),
+        (14,2,NULL,2,0,'Folder','aaaaaaaaaaae'),(15,1,2,14,0,NULL,'aaaaaaaaaaaf'),(16,1,4,5,0,'Config','aaaaaaaaaaag'),
+        (17,2,NULL,4,0,'a tag','aaaaaaaaaaah'),(18,1,1,17,0,NULL,'aaaaaaaaaaai'),(19,1,5,6,0,'P','aaaaaaaaaaaj');)");
+  }
+  auto b = ReadFirefoxBookmarks(file.string());
+  fs::remove(file);
+  REQUIRE(b.bar.size() == 2);
+  CHECK(b.bar[0].title == "A");
+  CHECK(b.bar[1].title == "B");
+  REQUIRE(b.other.size() == 2);
+  CHECK(b.other[0].items.at(0).url == "https://b.test/");
+  CHECK(b.other[1].title == "Mobile bookmarks");
+  CHECK(b.unusable == 1);
+  CHECK_THROWS(ReadFirefoxBookmarks(":memory:"));
+}
+
+TEST_CASE("storage: importing bookmarks") {
+  Storage st(":memory:");
+  int64_t mine = st.AddBookmark(kBookmarksBar, false, "Mine", "https://mine.test/");
+  int64_t work = st.AddBookmark(kBookmarksBar, true, "Work", "");
+  ImportedBookmarks from;
+  from.bar = {Link("A", "https://a.test/"), {true, "Work", "", {Link("B", "https://b.test/"), {true, "Deep", "", {Link("A too", "https://a.test/")}}}},
+              Link("Mine elsewhere", "https://mine.test/")};
+  from.other = {Link("C", "https://c.test/")};
+  auto first = st.ImportBookmarks(from);
+  CHECK(first.added == 4);  // one address may be in two folders of the other browser
+  CHECK(first.known == 1);
+  auto all = st.Bookmarks();
+  auto in = [&](int64_t parent) {
+    std::vector<std::string> out;
+    for (auto& b : all)
+      if (b.parent == parent) out.push_back(b.title);
+    return out;
+  };
+  CHECK(in(kBookmarksBar) == std::vector<std::string>{"Mine", "Work", "A"});
+  CHECK(in(work) == std::vector<std::string>{"B", "Deep"});
+  CHECK(in(kOtherBookmarks) == std::vector<std::string>{"C"});
+
+  auto again = st.ImportBookmarks(from);
+  CHECK(again.added == 0);
+  CHECK(again.known == 5);
+  CHECK(st.Bookmarks().size() == all.size());
+
+  // Moved bookmarks stay where they were put, and their old folder does not return.
+  for (auto& b : all)
+    if (b.title == "B" || b.title == "A too") st.MoveBookmark(b.id, kOtherBookmarks, -1);
+  st.DeleteBookmark(work);
+  CHECK(st.ImportBookmarks(from).added == 0);
+  CHECK(st.Bookmarks().size() == all.size() - 2);
+  CHECK(st.FindBookmark("https://mine.test/")->id == mine);
 }
 
 TEST_CASE("storage: per-site choices and downloads") {

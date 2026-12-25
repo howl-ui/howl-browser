@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <map>
+#include <set>
 
 #include "core/address.h"
 #include "core/text.h"
@@ -286,6 +288,49 @@ std::optional<Bookmark> Storage::FindBookmark(const std::string& url) {
   q.Bind(url);
   if (!q.Step()) return std::nullopt;
   return Bookmark{q.Int(0), q.Int(1), false, q.Text(2), url};
+}
+int64_t Storage::AppendBookmark(int64_t parent, const ImportedBookmark& item) {
+  db_.Run("INSERT INTO bookmark(parent, position, folder, title, url) "
+          "SELECT ?1, coalesce(max(position), -1) + 1, ?2, ?3, ?4 FROM bookmark WHERE parent = ?1",
+          parent, item.folder, item.title, item.url);
+  return db_.LastId();
+}
+Storage::Imported Storage::ImportBookmarks(const ImportedBookmarks& from) {
+  Imported out;
+  std::set<std::string> known;
+  std::map<std::pair<int64_t, std::string>, int64_t> folders;
+  for (auto& b : Bookmarks()) {
+    if (b.folder) folders.try_emplace({b.parent, b.title}, b.id);
+    else known.insert(b.url);
+  }
+  auto has_news = [&](auto& self, const ImportedBookmark& item) -> bool {
+    if (!item.folder) return !known.contains(item.url);
+    return std::any_of(item.items.begin(), item.items.end(), [&](auto& i) { return self(self, i); });
+  };
+  // A folder without news is only counted, so one that was deleted here does not come back empty.
+  auto add = [&](auto& self, const std::vector<ImportedBookmark>& items, int64_t parent) -> void {
+    for (auto& item : items) {
+      if (item.folder) {
+        int64_t id = 0;
+        if (has_news(has_news, item)) {
+          auto [it, fresh] = folders.try_emplace({parent, item.title}, 0);
+          if (fresh) it->second = AppendBookmark(parent, item);
+          id = it->second;
+        }
+        self(self, item.items, id);
+      } else if (known.contains(item.url)) {
+        out.known++;
+      } else {
+        AppendBookmark(parent, item);
+        out.added++;
+      }
+    }
+  };
+  Transaction t(db_);
+  add(add, from.bar, kBookmarksBar);
+  add(add, from.other, kOtherBookmarks);
+  t.Commit();
+  return out;
 }
 
 // ---- Session

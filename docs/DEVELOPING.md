@@ -30,7 +30,7 @@ node tests\e2e\run.mjs
 
 `testing` is the release build plus one thing: it lets the tests connect to the engine. Do not hand that one out.
 
-To finish sooner, run the parts `1/4` to `4/4` in four terminals and `"30 tabs"` afterwards: `node tests\e2e\run.mjs build\testing\HowlBrowser.exe 1/4`.
+To finish sooner, run the parts `1/4` to `4/4` in four terminals, and `"30 tabs"` and `"bookmarks come"` afterwards, one at a time: `node tests\e2e\run.mjs build\testing\HowlBrowser.exe 1/4`.
 
 ### Publishing a version
 
@@ -81,6 +81,8 @@ Measured on an i7-10700K against the version before (medians): a restored page a
 ### Data
 
 Everything is in `%LOCALAPPDATA%\HowlBrowser`: `settings.json`, `profile.db` (SQLite: history, bookmarks, session, downloads, site choices, icons), `vault.db` (the encrypted logins), `lists` (updated filter lists) and `WebView` (the engine's cookies, cache and storage). A damaged `settings.json` or `profile.db` is renamed to `.bad` and replaced.
+
+**Bookmarks of other browsers** are found by `src/app/bookmark_import.cpp` and read by `src/core/bookmark_file.cpp`. When the user presses Import, Howl looks up which of the files exist, and the names of the profiles if a browser has several. Only the chosen browser's bookmarks are opened. They are never written to. Firefox locks its database, so a copy is read in the folder `import`, which is deleted right after: it holds that browser's history too. Importing twice adds nothing twice.
 
 ## Choices made where the brief was open
 

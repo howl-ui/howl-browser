@@ -267,7 +267,7 @@ function confirm({ title, text, accept, cancel }: Overlays['confirm'], done: (va
 }
 
 function toast({ text }: Overlays['toast'], done: (value: unknown) => void): Surface {
-  setTimeout(() => done(null), 2500);
+  setTimeout(() => done(null), Math.max(2500, text.length * 60)); // time to read it
   return { element: h('div', { class: 'panel toast', aria: { role: 'status' } }, text), focus: false, place: 'bottom' };
 }
 

@@ -2,7 +2,7 @@
 
 find_program(NPM npm.cmd REQUIRED)
 set(ui ${CMAKE_SOURCE_DIR}/ui)
-set(ui_modules protocol dom bridge icons engines sketch ui tabs update address findbar bookmarksbar pages newtab settings history bookmarks passwords secrets agent problem overlay menus panels)
+set(ui_modules protocol dom bridge icons engines sketch ui tabs update address findbar bookmarksbar pages newtab settings history import bookmarks passwords secrets agent problem overlay menus panels)
 set(ui_static index.html overlay.html base.css ui.css pages.css overlay.css)
 set(ui_sources "")
 set(ui_outputs "")
@@ -50,7 +50,7 @@ set_source_files_properties(${CMAKE_BINARY_DIR}/ui_files.rc PROPERTIES OBJECT_DE
 set_source_files_properties(${CMAKE_SOURCE_DIR}/resources/app.rc PROPERTIES
   OBJECT_DEPENDS "${CMAKE_SOURCE_DIR}/resources/howl.ico;${CMAKE_SOURCE_DIR}/resources/app.manifest")
 add_executable(HowlBrowser WIN32
-  main.cpp app.cpp window.cpp window_messages.cpp tab.cpp downloads.cpp
+  main.cpp app.cpp bookmark_import.cpp file_dialog.cpp window.cpp window_messages.cpp tab.cpp downloads.cpp
   hello.cpp net.cpp page_agent.cpp passwords.cpp password_files.cpp password_dialog.cpp ui_view.cpp resources.cpp
   ${CMAKE_SOURCE_DIR}/src/setup/install.cpp
   ${CMAKE_SOURCE_DIR}/resources/app.rc ${CMAKE_BINARY_DIR}/ui_files.rc)

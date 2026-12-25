@@ -3,6 +3,7 @@
 #include <string>
 #include <vector>
 
+#include "core/bookmark_file.h"
 #include "core/database.h"
 #include "core/session.h"
 
@@ -56,6 +57,11 @@ class Storage {
   bool MoveBookmark(int64_t id, int64_t parent, int index);  // false if it would create a cycle
   void DeleteBookmark(int64_t id);                           // folders take their contents along
   std::optional<Bookmark> FindBookmark(const std::string& url);
+  struct Imported {
+    int added = 0, known = 0;
+  };
+  // Folders of the same name are filled up; addresses that are bookmarked already are left alone.
+  Imported ImportBookmarks(const ImportedBookmarks& from);
 
   // Session
   void SaveSession(const Session& session);
@@ -90,6 +96,7 @@ class Storage {
  private:
   void DropOrphans();
   std::vector<int64_t> Children(int64_t parent);
+  int64_t AppendBookmark(int64_t parent, const ImportedBookmark& item);
   void Renumber(const std::vector<int64_t>& ids);
   Database db_;
 };

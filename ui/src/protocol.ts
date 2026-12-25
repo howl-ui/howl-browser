@@ -51,6 +51,12 @@ export interface Bookmark {
   title: string;
   url: string;
 }
+export interface BookmarkImport {
+  added: number;
+  known: number; // were bookmarked already
+  unusable: number;
+  error: string; // or ''
+}
 export const BOOKMARKS_BAR = 1;
 export const OTHER_BOOKMARKS = 2;
 
@@ -197,6 +203,8 @@ export interface Requests {
   editBookmark: [{ id: number; title: string; url: string; parent?: number }, boolean];
   moveBookmark: [{ id: number; parent: number; index: number }, boolean];
   deleteBookmark: [{ id: number }, boolean];
+  bookmarkSources: [Record<string, never>, { id: string; name: string }[]]; // other browsers on this computer
+  importBookmarks: [{ source: string }, BookmarkImport | null]; // '' asks for a file; null if none was chosen
   bookmarkAllTabs: [{ title: string }, number];
   setSettings: [Partial<Settings>, Settings];
   engines: [Record<string, never>, { id: string; name: string }[]];

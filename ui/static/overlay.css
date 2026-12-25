@@ -63,7 +63,7 @@ html, body { background: transparent; }
 .bar { height: 4px; margin-top: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
 .bar i { display: block; height: 100%; background: var(--accent); transform-origin: left; }
 
-.toast { display: flex; align-items: center; padding: 0 18px; min-height: 40px; white-space: nowrap; }
+.toast { display: flex; align-items: center; max-width: 560px; padding: 9px 18px; min-height: 40px; }
 
 .logins { display: grid; max-height: 320px; overflow: auto; }
 .login-choice { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 4px 8px; text-align: left; }

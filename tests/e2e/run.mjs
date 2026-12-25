@@ -1,17 +1,19 @@
 // End-to-end tests: node tests/e2e/run.mjs [path to HowlBrowser.exe] [name filter | part/parts]
 // Every test has its own profile, port and browser, so "1/3", "2/3" and "3/3" can run side by side.
-// The timing test is left out of parts, because it only means something on a quiet computer.
+// Two tests are left out of parts: the timing test only means something on a quiet computer, and
+// menus close when another window comes to the front, which the one about importing cannot bear.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Browser, sleep, until } from './browser.mjs';
 import { serve } from './server.mjs';
-import { fileTests, fillTests, hostileTests, leakTests, vaultTests } from './vault.mjs';
+import { fileTests, fillTests, hostileTests, leakTests, pickFile, vaultTests } from './vault.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const exe = resolve(process.argv[2] ?? join(root, 'build/testing/HowlBrowser.exe'));
@@ -266,6 +268,76 @@ test('blocking: trackers are refused, counted, and can be allowed per site', asy
   await page.eval(probe);
   await sleep(300);
   assert.equal((await b.tab()).blocked, 0);
+});
+
+test('bookmarks come over from other browsers', async b => {
+  await b.quit();
+  const folder = mkdtempSync(join(tmpdir(), 'howl-browsers-'));
+  const put = (path, text) => { mkdirSync(dirname(join(folder, path)), { recursive: true }); writeFileSync(join(folder, path), text); };
+  const link = (name, url) => ({ type: 'url', name, url });
+  const chromium = (bar, other = []) => JSON.stringify({ roots: { bookmark_bar: { type: 'folder', children: bar }, other: { type: 'folder', children: other } } });
+  const chrome = chromium([link('<b>One</b>', 'https://one.test/'), { type: 'folder', name: 'Work', children: [link('Two', 'https://two.test/')] }, link('Script', 'javascript:alert(1)')]);
+  put('Local/Google/Chrome/User Data/Default/Bookmarks', chrome);
+  put('Local/Google/Chrome/User Data/Profile 1/AccountBookmarks', chromium([], [link('School', 'https://school.test/')]));
+  put('Local/Google/Chrome/User Data/Local State', JSON.stringify({ profile: { info_cache: { Default: { name: 'Me' }, 'Profile 1': { name: 'School' } } } }));
+  put('Local/Microsoft/Edge/User Data/Default/Bookmarks', 'not what it should be');
+  mkdirSync(join(folder, 'Local/BraveSoftware/Brave-Browser/User Data/Default'), { recursive: true });
+  const places = join(folder, 'Roaming/Mozilla/Firefox/Profiles/x1y2.default-release/places.sqlite');
+  mkdirSync(dirname(places), { recursive: true });
+  // As a running Firefox leaves it: locked, and with the bookmarks still in the log.
+  const firefox = new DatabaseSync(places);
+  firefox.exec(`PRAGMA locking_mode = EXCLUSIVE; PRAGMA journal_mode = WAL;
+    CREATE TABLE moz_places(id INTEGER PRIMARY KEY, url TEXT); CREATE TABLE moz_bookmarks(id INTEGER PRIMARY KEY, type INTEGER, fk INTEGER, parent INTEGER, position INTEGER, title TEXT, guid TEXT);
+    INSERT INTO moz_places VALUES (1, 'https://fox.test/'); INSERT INTO moz_bookmarks VALUES (3, 2, NULL, 1, 0, 'toolbar', 'toolbar_____'), (4, 1, 1, 3, 0, 'Fox', 'aaaaaaaaaaaa');`);
+  process.env.HOWL_TEST_BROWSERS = folder;
+  const c = new Browser(b.exe);
+  const text = () => c.ui.eval(`document.querySelector('#page').innerText`);
+  const start = async choice => {
+    await until('the button is ready', () => c.ui.eval(`(e => !!e && !e.disabled)([...document.querySelectorAll('#page button')].find(e => e.innerText === 'Import'))`));
+    await c.ui.eval(`[...document.querySelectorAll('#page button')].find(e => e.innerText === 'Import').click()`, true);
+    await until('the browsers are listed', async () => /Bookmarks file/.test(await c.panel()));
+    const list = await c.panel();
+    await c.clickPanel(choice);
+    return list;
+  };
+  const said = words => until(`it says ${words}`, async () => words.test(await c.panel()));
+  try {
+    await c.start();
+    const sources = (await c.request('bookmarkSources')).map(s => s.name);
+    assert.deepEqual(sources, ['Chrome, Me', 'Chrome, School', 'Edge', 'Firefox']);
+
+    // From Settings, which then shows what arrived.
+    await c.command('settings');
+    await sleep(600); // a menu closes while the focus still moves to the new tab
+    assert.match(await start('Chrome, Me'), /Import from/);
+    await said(/2 bookmarks imported. 1 left out/);
+    await until('the bookmarks show', async () => (await c.tab()).page === 'bookmarks' && /<b>One<\/b>/.test(await text()));
+    await start('Chrome, Me');
+    await said(/Nothing new/);
+    await start('Firefox');
+    await said(/^1 bookmark imported.$/);
+    await until('it is there', async () => /Fox/.test(await text()));
+    await start('Edge');
+    await said(/could not be read/);
+    await assert.rejects(c.request('importBookmarks', {}));
+    assert.match((await c.request('importBookmarks', { source: 'C:\\Windows' })).error, /no longer there/);
+    assert.ok(!existsSync(join(c.profile, 'import')), 'the copy of the other browser\'s data is gone');
+    assert.equal(readFileSync(join(folder, 'Local/Google/Chrome/User Data/Default/Bookmarks'), 'utf8'), chrome);
+
+    // From a file.
+    const html = join(folder, 'bookmarks.html');
+    writeFileSync(html, '<!DOCTYPE NETSCAPE-Bookmark-file-1>\n<DL><p><DT><H3 PERSONAL_TOOLBAR_FOLDER="true">Bar</H3><DL><p><DT><A HREF="https://file.test/?a&amp;b">From &amp; file</A></DL><p></DL>');
+    await start('Bookmarks file');
+    await pickFile(c, html);
+    await said(/^1 bookmark imported.$/);
+    await until('it is there too', async () => /From & file/.test(await text()));
+  } finally {
+    delete process.env.HOWL_TEST_BROWSERS;
+    firefox.close();
+    await c.quit().catch(() => c.kill());
+    c.clean();
+    rmSync(folder, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
+  }
 });
 
 test('bookmarks and find in page', async b => {
@@ -529,9 +601,10 @@ leakTests(test, { A });
 vaultTests(test, { A, B, server });
 
 let failed = 0;
+const ALONE = ['30 tabs', 'bookmarks come'];
 const [, part, parts] = /^(\d+)\/(\d+)$/.exec(filter) ?? [];
 for (const [index, { name, run }] of tests.entries()) {
-  if (parts ? index % parts !== part - 1 || name.startsWith('30 tabs') : !name.includes(filter)) continue;
+  if (parts ? index % parts !== part - 1 || ALONE.some(start => name.startsWith(start)) : !name.includes(filter)) continue;
   const browser = new Browser(exe);
   try {
     await browser.start();

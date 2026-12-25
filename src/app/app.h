@@ -49,6 +49,9 @@ class App {
   void PanelsReady();  // time for the question about the default browser
   void Broadcast(const json& message, bool include_private = true);
   void BookmarksChanged();
+  // From another browser, by the id FindBookmarkSources gave it, or from a file if it is "".
+  // Reports what came of it, or null if the user chose no file.
+  void ImportBookmarks(HWND owner, const std::string& source, std::function<void(json)> done);
 
   // Tab icons are shared by content hash.
   std::string AddIcon(std::string_view png);  // returns the key
@@ -96,6 +99,7 @@ class App {
   std::string update_state_ = "none";  // then "available", "installing" and "ready" for a restart
   std::string update_version_;
   bool update_checking_ = false;
+  bool importing_ = false;
   std::vector<std::unique_ptr<BrowserWindow>> windows_;
   std::vector<BrowserWindow*> activation_order_;  // most recent last
   std::map<UINT_PTR, std::function<void()>> timers_;

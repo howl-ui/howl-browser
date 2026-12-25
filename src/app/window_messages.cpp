@@ -1,6 +1,7 @@
 // The message protocol between native code and our two HTML documents. ui/src/protocol.ts
 // describes the same messages from the other side.
 #include "app/app.h"
+#include "app/bookmark_import.h"
 #include "setup/install.h"
 
 #include <shellapi.h>
@@ -234,6 +235,11 @@ json BrowserWindow::Request(const std::string& method, const json& p) {
     app().BookmarksChanged();
     return true;
   }
+  if (method == "bookmarkSources") {
+    json out = json::array();
+    for (auto& s : FindBookmarkSources()) out.push_back({{"id", s.id}, {"name", s.name}});
+    return out;
+  }
   if (method == "bookmarkAllTabs") {
     int64_t folder = storage.AddBookmark(kOtherBookmarks, true, p.at("title"), "");
     for (auto& tab : tabs_)
@@ -310,6 +316,10 @@ bool BrowserWindow::RequestAsync(const std::string& method, const json& p, std::
   }
   if (method == "checkUpdate") {
     app().CheckForUpdate([reply](bool ok) { reply(ok); });
+    return true;
+  }
+  if (method == "importBookmarks") {
+    app().Post([hwnd = hwnd_, source = p.at("source").get<std::string>(), reply] { app().ImportBookmarks(hwnd, source, reply); });
     return true;
   }
   if (method == "installUpdate") {
